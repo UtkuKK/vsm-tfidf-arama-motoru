@@ -1,0 +1,23 @@
+{
+  "indeks": {
+    "dokuman_sayisi": 1400,
+    "sozluk_boyutu": 4671,
+    "toplam_token": 128430,
+    "gonderi_sayisi": 83621,
+    "ort_dokuman_uzunlugu": 91.73571428571428,
+    "min_dokuman_uzunlugu": 0,
+    "max_dokuman_uzunlugu": 374
+  },
+  "indeks_kurma_ms": 179.1,
+  "seyreklik_orani": 0.9872,
+  "matris_boyutu": [
+    1400,
+    4671
+  ],
+  "ornek_sorgu": {
+    "id": 1,
+    "metin": "what similarity laws must be obeyed when constructing aeroelastic models of heated high speed aircraft .",
+    "ilgili_sayisi": 28
+  },
+  "en_iyi_sema_MAP": "lnc.ltc"
+}

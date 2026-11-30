@@ -1,0 +1,4 @@
+normalizasyonsuz,cosine,MAP_normsuz,MAP_cosine,P@10_normsuz,P@10_cosine,MAP_artis_%
+nnn.nnn,nnc.nnc,0.1649,0.2594,0.1351,0.2004,57.3
+ntn.ntn,ntc.ntc,0.2434,0.2909,0.1902,0.2324,19.5
+ltn.ltn,ltc.ltc,0.267,0.272,0.204,0.2133,1.9

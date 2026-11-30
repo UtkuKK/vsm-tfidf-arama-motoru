@@ -1,0 +1,103 @@
+=== D0 ana deney ===
+   sema                                 aciklama    P@5   P@10   R@10  nDCG@10  MRR@10   S@10
+ntn.ntn          Basit tf·idf (normalizasyonsuz) 0.2444 0.1902 0.3233   0.3093  0.4539 0.7956
+ntc.ntc                          tf·idf + cosine 0.2987 0.2324 0.3887   0.3689  0.5050 0.8489
+ltc.ntc Doküman log tf·idf, sorgu tf·idf, cosine 0.2871 0.2133 0.3725   0.3437  0.4668 0.8178
+ metrik  ort_ltc.ntc  ort_ntn.ntn   fark  goreli_fark_%  ltc.ntc_daha_iyi  ntn.ntn_daha_iyi  esit  t_test_p  wilcoxon_p anlamli_(p<0.05)
+   P@10       0.2133       0.1902 0.0231           12.1                83                55    87   0.00601      0.0119             evet
+nDCG@10       0.3437       0.3093 0.0345           11.1               102                97    26   0.02100      0.0826            hayır
+     AP       0.2721       0.2434 0.0287           11.8               127                94     4   0.01220      0.0173             evet
+=== D1 ===
+   sema    P@5   P@10   R@10    MAP  R-Prec  nDCG@10  MRR@10   S@10  ort_sorgu_ms
+nnn.nnn 0.1707 0.1351 0.2318 0.1649  0.1452   0.2185  0.3716 0.7022         0.851
+nnc.nnc 0.2613 0.2004 0.3349 0.2594  0.2469   0.3299  0.4927 0.7956         0.868
+ntn.ntn 0.2444 0.1902 0.3233 0.2434  0.2267   0.3093  0.4539 0.7956         0.916
+ntc.ntc 0.2987 0.2324 0.3887 0.2909  0.2785   0.3689  0.5050 0.8489         0.979
+ltn.ltn 0.2649 0.2040 0.3553 0.2670  0.2551   0.3370  0.4859 0.8178         0.847
+ltc.ltc 0.2844 0.2133 0.3721 0.2720  0.2597   0.3433  0.4662 0.8178         0.858
+ltc.ntc 0.2871 0.2133 0.3725 0.2721  0.2598   0.3437  0.4668 0.8178         1.007
+lnc.ltc 0.3129 0.2329 0.4020 0.3007  0.2888   0.3802  0.5235 0.8444         0.949
+nnc.atc 0.3022 0.2302 0.3868 0.2977  0.2858   0.3710  0.5102 0.8622         0.954
+normalizasyonsuz  cosine  MAP_normsuz  MAP_cosine  P@10_normsuz  P@10_cosine  MAP_artis_%
+         nnn.nnn nnc.nnc       0.1649      0.2594        0.1351       0.2004         57.3
+         ntn.ntn ntc.ntc       0.2434      0.2909        0.1902       0.2324         19.5
+         ltn.ltn ltc.ltc       0.2670      0.2720        0.2040       0.2133          1.9
+uzunluk_grubu  ilgili_payi  ilk10_payi_ntn.ntn  ilk10_payi_ntc.ntc  ilk10_payi_ltc.ntc  ilk10_payi_lnc.ltc
+         0-51       0.1842              0.0347              0.2004              0.2764              0.2587
+        51-71       0.1799              0.0822              0.2244              0.2502              0.2560
+        71-93       0.2078              0.1249              0.1987              0.1844              0.1804
+       93-128       0.2047              0.2204              0.1933              0.1631              0.1693
+      128-374       0.2233              0.5378              0.1831              0.1258              0.1356
+uzunluk_grubu  ilgili_cift_sayisi  recall@10_ntn.ntn  recall@10_ntc.ntc  recall@10_ltc.ntc  recall@10_lnc.ltc
+         0-51                 297             0.0909             0.3535             0.3973             0.4175
+        51-71                 290             0.1690             0.3276             0.3552             0.3828
+        71-93                 335             0.2328             0.3104             0.2746             0.2836
+       93-128                 330             0.3606             0.3455             0.2758             0.3212
+      128-374                 360             0.4306             0.2917             0.2111             0.2444
+{
+ "koleksiyon_ortalamasi": 91.7,
+ "ilgili_dokumanlarin_ortalamasi": 95.0,
+ "ilk10_nnn.nnn": 169.6,
+ "ilk10_nnc.nnc": 89.6,
+ "ilk10_ntn.ntn": 144.3,
+ "ilk10_ntc.ntc": 88.6,
+ "ilk10_ltn.ltn": 128.6,
+ "ilk10_ltc.ltc": 78.3,
+ "ilk10_ltc.ntc": 78.3,
+ "ilk10_lnc.ltc": 80.1,
+ "ilk10_nnc.atc": 87.6
+}
+stopword_temizligi stemming  sozluk_boyutu  gonderi_sayisi  MAP_ltc.ntc  P@10_ltc.ntc  MAP_lnc.ltc  P@10_lnc.ltc
+             hayır    hayır           7436          119260       0.2474        0.1973       0.2680        0.2093
+              evet    hayır           7314           89686       0.2517        0.2004       0.2768        0.2164
+             hayır     evet           4786          113024       0.2616        0.2058       0.2901        0.2276
+              evet     evet           4671           83621       0.2721        0.2133       0.3007        0.2329
+      A       B  MAP_A  MAP_B    fark  A_daha_iyi_sorgu  B_daha_iyi_sorgu  esit  t_istatistigi     t_test_p   wilcoxon_p anlamli_(p<0.05)
+ltc.ntc ntn.ntn 0.2721 0.2434  0.0287               127                94     4          2.526 1.220000e-02 1.730000e-02             evet
+ltc.ntc ntc.ntc 0.2721 0.2909 -0.0188                83               134     8         -2.985 3.150000e-03 6.630000e-04             evet
+ltc.ntc lnc.ltc 0.2721 0.3007 -0.0286                69               147     9         -5.438 1.400000e-07 4.670000e-08             evet
+ntc.ntc ntn.ntn 0.2909 0.2434  0.0475               146                74     5          4.705 4.450000e-06 1.620000e-07             evet
+   sema  sira  doc_id ilgili  uzunluk                                                                 baslik
+ntn.ntn     1      51      ✓      103 theory of aircraft structural models subjected to aerodynamic heating 
+ntn.ntn     2     486             134                        similarity laws for aerothermoelastic testing .
+ntn.ntn     3     184      ✓       82                         scale models for thermo-aeroelastic research .
+ntn.ntn     4     329             374  various aerodynamic characteristics in hypersonic rarefied gas flow .
+ntn.ntn     5      12      ✓       72   some structural and aerelastic considerations of high speed flight .
+ntn.ntn     6     874             157   the use of models for the determination of critical flutter speeds .
+ntn.ntn     7      14      ✓      219        piston theory - a new aerodynamic tool for the aeroelastician .
+ntn.ntn     8      56      ✓      119 an analysis of the applicability of the hypersonic similarity law to t
+ntn.ntn     9    1144             171 slipstream flow around several tilt-wing vtol aircraft models operatin
+ntn.ntn    10     792             250                       some low speed problems of high speed aircraft .
+ltc.ntc     1     944              68 one dimensional heat conduction through the skin of a vehicle upon ent
+ltc.ntc     2      51      ✓      103 theory of aircraft structural models subjected to aerodynamic heating 
+ltc.ntc     3     573              98                                        viscous hypersonic similitude .
+ltc.ntc     4     184      ✓       82                         scale models for thermo-aeroelastic research .
+ltc.ntc     5     878              47 experimental model techniques and equipment for flutter investigations
+ltc.ntc     6     486             134                        similarity laws for aerothermoelastic testing .
+ltc.ntc     7      12      ✓       72   some structural and aerelastic considerations of high speed flight .
+ltc.ntc     8     665              70     on the theory of hypersonic gas flow with a power law shock wave .
+ltc.ntc     9     879      ✓       23                            flutter model testing at transonic speeds .
+ltc.ntc    10     329             374  various aerodynamic characteristics in hypersonic rarefied gas flow .
+{
+ "indeks": {
+  "dokuman_sayisi": 1400,
+  "sozluk_boyutu": 4671,
+  "toplam_token": 128430,
+  "gonderi_sayisi": 83621,
+  "ort_dokuman_uzunlugu": 91.73571428571428,
+  "min_dokuman_uzunlugu": 0,
+  "max_dokuman_uzunlugu": 374
+ },
+ "indeks_kurma_ms": 179.1,
+ "seyreklik_orani": 0.9872,
+ "matris_boyutu": [
+  1400,
+  4671
+ ],
+ "ornek_sorgu": {
+  "id": 1,
+  "metin": "what similarity laws must be obeyed when constructing aeroelastic models of heated high speed aircraft .",
+  "ilgili_sayisi": 28
+ },
+ "en_iyi_sema_MAP": "lnc.ltc"
+}

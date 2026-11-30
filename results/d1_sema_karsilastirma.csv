@@ -1,0 +1,10 @@
+sema,P@10,P@5,R@10,R@100,MAP,R-Prec,nDCG@10,MRR@10,S@10,sorgu_sayisi,aciklama,ort_sorgu_ms,matris_kurma_ms
+nnn.nnn,0.1351,0.1707,0.2318,0.5961,0.1649,0.1452,0.2185,0.3716,0.7022,225,"Ham tf, idf yok, normalizasyon yok",0.851,51.9
+nnc.nnc,0.2004,0.2613,0.3349,0.6989,0.2594,0.2469,0.3299,0.4927,0.7956,225,"Ham tf, idf yok, cosine",0.868,65.5
+ntn.ntn,0.1902,0.2444,0.3233,0.7135,0.2434,0.2267,0.3093,0.4539,0.7956,225,Basit tf·idf (normalizasyonsuz),0.916,63.2
+ntc.ntc,0.2324,0.2987,0.3887,0.754,0.2909,0.2785,0.3689,0.505,0.8489,225,tf·idf + cosine,0.979,74.9
+ltn.ltn,0.204,0.2649,0.3553,0.7109,0.267,0.2551,0.337,0.4859,0.8178,225,Log tf·idf (normalizasyonsuz),0.847,64.6
+ltc.ltc,0.2133,0.2844,0.3721,0.7287,0.272,0.2597,0.3433,0.4662,0.8178,225,Log tf·idf + cosine (her iki taraf),0.858,0.0
+ltc.ntc,0.2133,0.2871,0.3725,0.728,0.2721,0.2598,0.3437,0.4668,0.8178,225,"Doküman log tf·idf, sorgu tf·idf, cosine",1.007,0.0
+lnc.ltc,0.2329,0.3129,0.402,0.7574,0.3007,0.2888,0.3802,0.5235,0.8444,225,"Doküman log tf (idf yok), sorgu log tf·idf, cosine",0.949,72.1
+nnc.atc,0.2302,0.3022,0.3868,0.7508,0.2977,0.2858,0.371,0.5102,0.8622,225,"Doküman ham tf, sorgu augmented tf·idf, cosine",0.954,0.0

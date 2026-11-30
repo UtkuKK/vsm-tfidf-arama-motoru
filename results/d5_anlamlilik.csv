@@ -1,0 +1,5 @@
+A,B,MAP_A,MAP_B,fark,A_daha_iyi_sorgu,B_daha_iyi_sorgu,esit,t_istatistigi,t_test_p,wilcoxon_p,anlamli_(p<0.05)
+ltc.ntc,ntn.ntn,0.2721,0.2434,0.0287,127,94,4,2.526,0.0122,0.0173,evet
+ltc.ntc,ntc.ntc,0.2721,0.2909,-0.0188,83,134,8,-2.985,0.00315,0.000663,evet
+ltc.ntc,lnc.ltc,0.2721,0.3007,-0.0286,69,147,9,-5.438,1.4e-07,4.67e-08,evet
+ntc.ntc,ntn.ntn,0.2909,0.2434,0.0475,146,74,5,4.705,4.45e-06,1.62e-07,evet

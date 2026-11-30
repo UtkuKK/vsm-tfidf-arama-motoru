@@ -1,0 +1,18 @@
+# Gerekli Python paketleri
+# Gereken Python sürümü: 3.10 veya üstü (3.12 ile test edildi)
+# Python kurulumu: README.md -> "Kurulum" bölümü
+# Paketlerin kurulumu: python -m pip install -r requirements.txt
+# Projeyi çalıştırma: python -m streamlit run app.py
+#
+# numpy      : skor dizileri, ilk K sonucun seçimi
+# scipy      : seyrek (CSR) TF-IDF matrisi, matris çarpımı, istatistik testleri
+# pandas     : deney sonuç tabloları (CSV)
+# matplotlib : deney grafikleri
+# nltk       : Porter Stemmer (kök bulma)
+# streamlit  : web arayüzü (app.py)
+numpy>=1.24
+scipy>=1.10
+pandas>=2.0
+matplotlib>=3.7
+nltk>=3.8
+streamlit>=1.30

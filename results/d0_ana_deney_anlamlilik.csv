@@ -1,0 +1,4 @@
+metrik,ort_ltc.ntc,ort_ntn.ntn,fark,goreli_fark_%,ltc.ntc_daha_iyi,ntn.ntn_daha_iyi,esit,t_test_p,wilcoxon_p,anlamli_(p<0.05)
+P@10,0.2133,0.1902,0.0231,12.1,83,55,87,0.00601,0.0119,evet
+nDCG@10,0.3437,0.3093,0.0345,11.1,102,97,26,0.021,0.0826,hayır
+AP,0.2721,0.2434,0.0287,11.8,127,94,4,0.0122,0.0173,evet

@@ -1,0 +1,126 @@
+"""
+SMART ağırlıklandırma şemaları (Manning, IR kitabı, Bölüm 6.4, Şekil 6.15).
+
+Bir şema "ddd.qqq" şeklinde yazılır: ilk üç harf DOKÜMAN, son üç harf SORGU içindir.
+Her üçlünün harfleri sırasıyla:
+
+    1. harf - Terim frekansı (tf) bileşeni
+        n (natural)   : tf
+        l (logarithm) : 1 + log10(tf)             (tf > 0 ise, yoksa 0)
+        a (augmented) : 0.5 + 0.5 * tf / max_tf
+        b (boolean)   : 1 (tf > 0 ise)
+
+    2. harf - Doküman frekansı (df / idf) bileşeni
+        n (no)        : 1
+        t (idf)       : log10(N / df)
+        p (prob idf)  : max(0, log10((N - df) / df))
+
+    3. harf - Normalizasyon
+        n (none)      : normalizasyon yok
+        c (cosine)    : vektörü L2 (Öklid) uzunluğuna böl -> birim vektör
+
+Örnek: "ltc.ntc" -> doküman: log tf * idf, cosine norm;  sorgu: ham tf * idf, cosine norm.
+Kosinüs benzerliği iki birim vektörün iç çarpımıdır: sim(q, d) = v(q) · v(d)
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+TF_CODES = {"n", "l", "a", "b"}
+DF_CODES = {"n", "t", "p"}
+NORM_CODES = {"n", "c"}
+
+
+@dataclass(frozen=True)
+class Triple:
+    tf: str
+    df: str
+    norm: str
+
+    @classmethod
+    def parse(cls, code: str) -> "Triple":
+        if len(code) != 3 or code[0] not in TF_CODES or code[1] not in DF_CODES or code[2] not in NORM_CODES:
+            raise ValueError(f"Geçersiz SMART kodu: {code!r}")
+        return cls(code[0], code[1], code[2])
+
+    def __str__(self) -> str:
+        return f"{self.tf}{self.df}{self.norm}"
+
+
+@dataclass(frozen=True)
+class Scheme:
+    doc: Triple
+    query: Triple
+
+    @classmethod
+    def parse(cls, code: str) -> "Scheme":
+        d, q = code.lower().split(".")
+        return cls(Triple.parse(d), Triple.parse(q))
+
+    def __str__(self) -> str:
+        return f"{self.doc}.{self.query}"
+
+
+def tf_weight(tf: int, code: str, max_tf: int = 1) -> float:
+    if tf <= 0:
+        return 0.0
+    if code == "n":
+        return float(tf)
+    if code == "l":
+        return 1.0 + math.log10(tf)
+    if code == "a":
+        return 0.5 + 0.5 * tf / max_tf
+    if code == "b":
+        return 1.0
+    raise ValueError(code)
+
+
+def df_weight(df: int, n_docs: int, code: str) -> float:
+    if code == "n":
+        return 1.0
+    if df <= 0:
+        return 0.0
+    if code == "t":
+        return math.log10(n_docs / df)
+    if code == "p":
+        return max(0.0, math.log10((n_docs - df) / df)) if df < n_docs else 0.0
+    raise ValueError(code)
+
+
+def dot_product(a: dict[str, float], b: dict[str, float]) -> float:
+    """
+    İki seyrek vektörün nokta (iç) çarpımı:  a · b = Σ_t a[t] · b[t]
+    Sadece iki vektörde de sıfır olmayan terimler katkı verir, bu yüzden
+    küçük olan vektörün terimleri üzerinde dönmek yeterlidir.
+    İki vektör de L2 ile normalize edildiyse sonuç kosinüs benzerliğidir.
+    """
+    if len(a) > len(b):
+        a, b = b, a
+    return sum(w * b[t] for t, w in a.items() if t in b)
+
+
+def l2_norm(v: dict[str, float]) -> float:
+    """Öklid uzunluğu |v| = sqrt(Σ w²)"""
+    return math.sqrt(sum(w * w for w in v.values()))
+
+
+def weigh_vector(tf_counts: dict[str, int], triple: Triple, df: dict[str, int], n_docs: int) -> dict[str, float]:
+    """
+    Bir doküman ya da sorgunun {terim: tf} sözlüğünü {terim: ağırlık} sözlüğüne çevirir.
+    Sözlükte olmayan (df bilinmeyen) terimler atılır, çünkü hiçbir dokümanla eşleşemezler.
+    """
+    max_tf = max(tf_counts.values(), default=1)
+    w = {}
+    for term, tf in tf_counts.items():
+        if term not in df:
+            continue
+        val = tf_weight(tf, triple.tf, max_tf) * df_weight(df[term], n_docs, triple.df)
+        if val != 0.0:
+            w[term] = val
+    if triple.norm == "c":
+        length = l2_norm(w)
+        if length > 0:
+            w = {t: v / length for t, v in w.items()}
+    return w

@@ -1,0 +1,377 @@
+"""
+Tüm deneyleri çalıştırır, tabloları results/ klasörüne (CSV), grafikleri figures/ klasörüne (PNG) yazar.
+
+    python experiments/run_experiments.py
+
+Deneyler:
+    D0 - ANA DENEY: ltc.ntc vs basit tf·idf (ntn.ntn), ilk 10 sonuç kalitesi + anlamlılık testi
+    D1 - SMART şemaları karşılaştırması (P@5, P@10, R@10, MAP, R-Prec, nDCG@10, gecikme)
+    D2 - L2 (cosine) normalizasyonunun etkisi + doküman uzunluğu adaleti analizi
+    D3 - Ön işleme ablasyonu (stop-word / stemming açık-kapalı)
+    D4 - 11 noktalı interpole Precision-Recall eğrileri
+    D5 - İstatistiksel anlamlılık (sorgu bazında AP, Paired t-test ve Wilcoxon)
+    D6 - Örnek sorgu: basit tf·idf ile ltc.ntc'nin ilk 10 sonucu
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from scipy import stats
+
+from vsm import InvertedIndex, Preprocessor, VSMSearcher, evaluate_run, load_documents, load_qrels, load_queries
+
+RESULTS = ROOT / "results"
+FIGURES = ROOT / "figures"
+RESULTS.mkdir(exist_ok=True)
+FIGURES.mkdir(exist_ok=True)
+
+DEPTH = 1000  # MAP için her sorguda ilk 1000 sonuç (koleksiyon 1400 doküman)
+
+SCHEMES = {
+    "nnn.nnn": "Ham tf, idf yok, normalizasyon yok",
+    "nnc.nnc": "Ham tf, idf yok, cosine",
+    "ntn.ntn": "Basit tf·idf (normalizasyonsuz)",
+    "ntc.ntc": "tf·idf + cosine",
+    "ltn.ltn": "Log tf·idf (normalizasyonsuz)",
+    "ltc.ltc": "Log tf·idf + cosine (her iki taraf)",
+    "ltc.ntc": "Doküman log tf·idf, sorgu tf·idf, cosine",
+    "lnc.ltc": "Doküman log tf (idf yok), sorgu log tf·idf, cosine",
+    "nnc.atc": "Doküman ham tf, sorgu augmented tf·idf, cosine",
+}
+BASELINE = "ntn.ntn"   # "basit tf·idf"
+MAIN = "ltc.ntc"       # proje kataloğunda adı geçen şema
+
+# --- Grafik stili (light tema, sabit sıralı kategorik palet) ---
+C = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17"]
+TEXT, TEXT2, GRID = "#191919", "#666666", "#e6e6e6"
+plt.rcParams.update({
+    "font.family": "DejaVu Sans", "font.size": 10, "axes.edgecolor": "#bdbdbd",
+    "axes.labelcolor": TEXT2, "xtick.color": TEXT2, "ytick.color": TEXT2, "axes.titlesize": 12,
+    "axes.titleweight": "bold", "axes.titlecolor": TEXT, "axes.spines.top": False,
+    "axes.spines.right": False, "axes.grid": True, "grid.color": GRID, "grid.linewidth": 0.8,
+    "axes.axisbelow": True, "legend.frameon": False, "figure.dpi": 150, "savefig.bbox": "tight",
+})
+
+
+def build(remove_stopwords=True, stem=True):
+    docs = load_documents()
+    pre = Preprocessor(remove_stopwords=remove_stopwords, stem=stem)
+    t0 = time.perf_counter()
+    idx = InvertedIndex(pre).build({d: doc.full_text for d, doc in docs.items()})
+    return docs, idx, (time.perf_counter() - t0) * 1000
+
+
+def run_scheme(searcher: VSMSearcher, scheme: str, queries: dict[int, str]):
+    t0 = time.perf_counter()
+    searcher.set_scheme(scheme)
+    matrix_ms = (time.perf_counter() - t0) * 1000
+    run, times = {}, []
+    for qid, q in queries.items():
+        res, ms = searcher.timed_search(q, DEPTH)
+        run[qid] = [r.doc_id for r in res]
+        times.append(ms)
+    return run, float(np.mean(times)), matrix_ms
+
+
+def metric_row(name, ev, extra=None):
+    row = {"sema": name}
+    row.update({k: round(v, 4) for k, v in ev.items() if isinstance(v, float)})
+    row["sorgu_sayisi"] = ev["sorgu_sayisi"]
+    if extra:
+        row.update(extra)
+    return row
+
+
+def main():
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # Windows konsolu için
+    queries, qrels = load_queries(), load_qrels()
+    docs, idx, build_ms = build()
+    searcher = VSMSearcher(idx, MAIN)
+    summary = {"indeks": idx.stats(), "indeks_kurma_ms": round(build_ms, 1)}
+
+    # ---------------- D1: şema karşılaştırması ----------------
+    runs, rows, evals = {}, [], {}
+    for scheme, desc in SCHEMES.items():
+        run, q_ms, m_ms = run_scheme(searcher, scheme, queries)
+        ev = evaluate_run(run, qrels)
+        runs[scheme], evals[scheme] = run, ev
+        rows.append(metric_row(scheme, ev, {"aciklama": desc, "ort_sorgu_ms": round(q_ms, 3),
+                                            "matris_kurma_ms": round(m_ms, 1)}))
+    d1 = pd.DataFrame(rows)
+    d1.to_csv(RESULTS / "d1_sema_karsilastirma.csv", index=False)
+    searcher.set_scheme(MAIN)
+    summary["seyreklik_orani"] = round(searcher.tfidf.sparsity(), 4)
+    summary["matris_boyutu"] = list(searcher.tfidf.matrix.shape)
+
+    # Grafik: şemalara göre P@10, MAP, nDCG@10 (gruplu çubuk)
+    order = d1.sort_values("MAP")["sema"].tolist()
+    d1i = d1.set_index("sema").loc[order]
+    metrics = ["P@10", "MAP", "nDCG@10"]
+    fig, ax = plt.subplots(figsize=(8, 5.2))
+    y = np.arange(len(order))
+    h = 0.26
+    for i, m in enumerate(metrics):
+        ax.barh(y + (i - 1) * h, d1i[m], height=h - 0.03, color=C[i], label=m)
+    ax.set_yticks(y, order)
+    for lbl in ax.get_yticklabels():
+        if lbl.get_text() in (MAIN, BASELINE):
+            lbl.set_fontweight("bold")
+            lbl.set_color(TEXT)
+    for i, v in enumerate(d1i["MAP"]):
+        ax.text(v + 0.005, y[i], f"{v:.3f}", va="center", fontsize=8, color=TEXT2)
+    ax.set_xlabel("Skor (yüksek daha iyi)")
+    ax.set_title("D1 - SMART şemalarının arama başarımı (225 sorgu)", loc="left")
+    ax.grid(axis="y", visible=False)
+    hs, ls = ax.get_legend_handles_labels()
+    ax.legend(hs[::-1], ls[::-1], loc="lower right")
+    fig.savefig(FIGURES / "d1_sema_karsilastirma.png")
+    plt.close(fig)
+
+    # ---------------- D0: ANA DENEY - ltc.ntc vs basit tf·idf, ilk 10 sonuç kalitesi ----------------
+    # Proje kataloğundaki deney: "SMART ltc.ntc şeması ile basit tf·idf şemasını ilk 10 sonuç kalitesi
+    # açısından karşılaştırmak". Basit tf·idf = ntn.ntn (ham tf × idf, log yok, normalizasyon yok).
+    # Bağlam için aynı tabloya ntc.ntc (basit tf·idf + cosine) de eklenir.
+    top10_metrics = ["P@5", "P@10", "R@10", "nDCG@10", "MRR@10", "S@10"]
+    d0 = []
+    for s in [BASELINE, "ntc.ntc", MAIN]:
+        row = {"sema": s, "aciklama": SCHEMES[s]}
+        row.update({m: round(evals[s][m], 4) for m in top10_metrics})
+        d0.append(row)
+    pd.DataFrame(d0).to_csv(RESULTS / "d0_ana_deney_ilk10.csv", index=False)
+
+    d0t = []
+    qids = sorted(evals[MAIN]["per_query_p"])
+    for metric, key in [("P@10", "per_query_p"), ("nDCG@10", "per_query_ndcg"), ("AP", "per_query_ap")]:
+        a = np.array([evals[MAIN][key][q] for q in qids])
+        b = np.array([evals[BASELINE][key][q] for q in qids])
+        t = stats.ttest_rel(a, b)
+        wil = stats.wilcoxon(a, b)
+        d0t.append({"metrik": metric, f"ort_{MAIN}": round(a.mean(), 4), f"ort_{BASELINE}": round(b.mean(), 4),
+                    "fark": round(a.mean() - b.mean(), 4), "goreli_fark_%": round(100 * (a.mean() - b.mean()) / b.mean(), 1),
+                    f"{MAIN}_daha_iyi": int((a > b).sum()), f"{BASELINE}_daha_iyi": int((a < b).sum()),
+                    "esit": int((a == b).sum()), "t_test_p": float(f"{t.pvalue:.3g}"),
+                    "wilcoxon_p": float(f"{wil.pvalue:.3g}"),
+                    "anlamli_(p<0.05)": "evet" if t.pvalue < 0.05 and wil.pvalue < 0.05 else "hayır"})
+    pd.DataFrame(d0t).to_csv(RESULTS / "d0_ana_deney_anlamlilik.csv", index=False)
+
+    fig, ax = plt.subplots(figsize=(8, 4.4))
+    x = np.arange(len(top10_metrics))
+    for i, s in enumerate([BASELINE, MAIN]):
+        vals = [evals[s][m] for m in top10_metrics]
+        ax.bar(x + (i - 0.5) * 0.36, vals, width=0.34, color=[C[1], C[2]][i], label=f"{s}: {SCHEMES[s]}")
+        for xi, v in zip(x, vals):
+            ax.text(xi + (i - 0.5) * 0.36, v + 0.01, f"{v:.3f}", ha="center", fontsize=7.5, color=TEXT2)
+    ax.set_xticks(x, top10_metrics)
+    ax.set_ylim(0, 0.85)
+    ax.set_ylabel("Skor (yüksek daha iyi)")
+    ax.set_title(f"D0 - Ana deney: {MAIN} vs basit tf·idf, ilk 10 sonuç", loc="left")
+    ax.grid(axis="x", visible=False)
+    ax.legend(loc="upper left", fontsize=8.5)
+    fig.savefig(FIGURES / "d0_ana_deney_ilk10.png")
+    plt.close(fig)
+
+    # ---------------- D2: normalizasyon etkisi ----------------
+    pairs = [("nnn.nnn", "nnc.nnc"), ("ntn.ntn", "ntc.ntc"), ("ltn.ltn", "ltc.ltc")]
+    d2 = []
+    for no_norm, norm in pairs:
+        a, b = evals[no_norm], evals[norm]
+        d2.append({"normalizasyonsuz": no_norm, "cosine": norm,
+                   "MAP_normsuz": round(a["MAP"], 4), "MAP_cosine": round(b["MAP"], 4),
+                   "P@10_normsuz": round(a["P@10"], 4), "P@10_cosine": round(b["P@10"], 4),
+                   "MAP_artis_%": round(100 * (b["MAP"] - a["MAP"]) / a["MAP"], 1)})
+    pd.DataFrame(d2).to_csv(RESULTS / "d2_normalizasyon.csv", index=False)
+
+    # Uzunluk adaleti: dokümanları uzunluğa göre 5 eşit gruba (quintile) böl,
+    # her grubun "ilgili dokümanlar içindeki payı" ile "ilk 10'a giren dokümanlar içindeki payı"nı kıyasla.
+    doc_ids = np.array(sorted(idx.doc_len))
+    lens = np.array([idx.doc_len[d] for d in doc_ids])
+    edges = np.quantile(lens, [0, .2, .4, .6, .8, 1.0])
+    bucket = {d: min(int(np.searchsorted(edges, l, side="right")) - 1, 4) for d, l in zip(doc_ids, lens)}
+    bucket = {d: max(b, 0) for d, b in bucket.items()}
+    labels = [f"{int(edges[i])}-{int(edges[i+1])}" for i in range(5)]
+
+    def share(doc_lists):
+        cnt = np.zeros(5)
+        for lst in doc_lists:
+            for d in lst:
+                cnt[bucket[d]] += 1
+        return cnt / cnt.sum()
+
+    rel_share = share([qrels[q] for q in qrels])
+    d2b = {"uzunluk_grubu": labels, "ilgili_payi": np.round(rel_share, 4)}
+    for s in ["ntn.ntn", "ntc.ntc", "ltc.ntc", "lnc.ltc"]:
+        d2b[f"ilk10_payi_{s}"] = np.round(share([runs[s][q][:10] for q in qrels]), 4)
+    d2b = pd.DataFrame(d2b)
+    d2b.to_csv(RESULTS / "d2_uzunluk_adaleti.csv", index=False)
+
+    # Adaletin ikinci ölçüsü: her uzunluk grubundaki İLGİLİ dokümanların ilk 10'a girebilme oranı
+    # (grup bazında Recall@10). Adil bir sistemde bu oran gruplar arasında benzer olmalı.
+    rel_pairs = [(q, d) for q in qrels for d in qrels[q]]
+    d2c = {"uzunluk_grubu": labels,
+           "ilgili_cift_sayisi": [sum(1 for _, d in rel_pairs if bucket[d] == b) for b in range(5)]}
+    for s in ["ntn.ntn", "ntc.ntc", "ltc.ntc", "lnc.ltc"]:
+        top10 = {q: set(runs[s][q][:10]) for q in qrels}
+        found = np.zeros(5)
+        total = np.zeros(5)
+        for q, d in rel_pairs:
+            total[bucket[d]] += 1
+            found[bucket[d]] += d in top10[q]
+        d2c[f"recall@10_{s}"] = np.round(found / total, 4)
+    d2c = pd.DataFrame(d2c)
+    d2c.to_csv(RESULTS / "d2_grup_recall.csv", index=False)
+
+    # İlk 10'daki dokümanların ortalama uzunluğu (koleksiyon ortalaması ve ilgili dokümanların ortalamasıyla)
+    avg_len = {"koleksiyon_ortalamasi": round(float(lens.mean()), 1),
+               "ilgili_dokumanlarin_ortalamasi": round(float(np.mean([idx.doc_len[d] for _, d in rel_pairs])), 1)}
+    for s in SCHEMES:
+        avg_len[f"ilk10_{s}"] = round(float(np.mean([idx.doc_len[d] for q in qrels for d in runs[s][q][:10]])), 1)
+    (RESULTS / "d2_ilk10_ort_uzunluk.json").write_text(json.dumps(avg_len, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    fig, ax = plt.subplots(figsize=(8, 4.6))
+    x = np.arange(5)
+    series = [("İlgili dokümanlar (gerçek)", rel_share, TEXT2),
+              ("İlk 10 - ntn.ntn (normalizasyonsuz)", d2b["ilk10_payi_ntn.ntn"], C[1]),
+              ("İlk 10 - ntc.ntc (cosine)", d2b["ilk10_payi_ntc.ntc"], C[0]),
+              ("İlk 10 - ltc.ntc (cosine)", d2b["ilk10_payi_ltc.ntc"], C[2])]
+    w = 0.2
+    for i, (lab, vals, col) in enumerate(series):
+        ax.bar(x + (i - 1.5) * w, np.array(vals) * 100, width=w - 0.02, color=col, label=lab)
+    ax.set_xticks(x, [f"{l}\nterim" for l in labels])
+    ax.set_ylabel("Pay (%)")
+    ax.set_xlabel("Doküman uzunluğu grubu (kısa → uzun)")
+    ax.set_title("D2 - Normalizasyon ve doküman uzunluğu: kimler ilk 10'a giriyor?", loc="left")
+    ax.grid(axis="x", visible=False)
+    ax.legend(loc="upper left", fontsize=8.5)
+    fig.savefig(FIGURES / "d2_uzunluk_adaleti.png")
+    plt.close(fig)
+
+    # ---------------- D3: ön işleme ablasyonu ----------------
+    d3 = []
+    for sw, st in [(False, False), (True, False), (False, True), (True, True)]:
+        _, idx3, _ = build(sw, st)
+        s3 = VSMSearcher(idx3, MAIN)
+        row = {"stopword_temizligi": "evet" if sw else "hayır", "stemming": "evet" if st else "hayır",
+               "sozluk_boyutu": idx3.vocab_size, "gonderi_sayisi": idx3.stats()["gonderi_sayisi"]}
+        for sch in [MAIN, "lnc.ltc"]:
+            run3, _, _ = run_scheme(s3, sch, queries)
+            ev3 = evaluate_run(run3, qrels)
+            row[f"MAP_{sch}"] = round(ev3["MAP"], 4)
+            row[f"P@10_{sch}"] = round(ev3["P@10"], 4)
+        d3.append(row)
+    d3 = pd.DataFrame(d3)
+    d3.to_csv(RESULTS / "d3_on_isleme.csv", index=False)
+
+    fig, ax = plt.subplots(figsize=(7.5, 4.2))
+    names = ["Hiçbiri", "Sadece\nstop-word", "Sadece\nstemming", "Stop-word\n+ stemming"]
+    x = np.arange(4)
+    ax.bar(x - 0.18, d3[f"MAP_{MAIN}"], width=0.34, color=C[0], label=f"MAP ({MAIN})")
+    ax.bar(x + 0.18, d3[f"P@10_{MAIN}"], width=0.34, color=C[1], label=f"P@10 ({MAIN})")
+    for i in range(4):
+        ax.text(x[i] - 0.18, d3[f"MAP_{MAIN}"][i] + 0.005, f"{d3[f'MAP_{MAIN}'][i]:.3f}",
+                ha="center", fontsize=8, color=TEXT2)
+        ax.text(x[i] + 0.18, d3[f"P@10_{MAIN}"][i] + 0.005, f"{d3[f'P@10_{MAIN}'][i]:.3f}",
+                ha="center", fontsize=8, color=TEXT2)
+    ax.set_xticks(x, names)
+    ax.set_ylabel("Skor")
+    ax.set_title(f"D3 - Ön işleme adımlarının etkisi ({MAIN})", loc="left")
+    ax.grid(axis="x", visible=False)
+    ax.set_ylim(0, 0.33)
+    ax.legend(loc="upper left", ncols=2)
+    fig.savefig(FIGURES / "d3_on_isleme.png")
+    plt.close(fig)
+
+    # ---------------- D4: P-R eğrileri ----------------
+    pr_schemes = ["nnn.nnn", "ntn.ntn", "ntc.ntc", "ltc.ntc", "lnc.ltc"]
+    pr_tab = {"recall": np.round(np.linspace(0, 1, 11), 1)}
+    fig, ax = plt.subplots(figsize=(7.5, 5))
+    for i, s in enumerate(pr_schemes):
+        p = evals[s]["interp_pr"]
+        pr_tab[s] = np.round(p, 4)
+        ax.plot(pr_tab["recall"], p, color=C[i], lw=2, marker="o", ms=4, label=s)
+    ax.set_xlabel("Recall")
+    ax.set_ylabel("İnterpole Precision")
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.set_title("D4 - 11 noktalı interpole Precision-Recall eğrisi", loc="left")
+    ax.legend(loc="upper right")
+    fig.savefig(FIGURES / "d4_precision_recall.png")
+    plt.close(fig)
+    pd.DataFrame(pr_tab).to_csv(RESULTS / "d4_precision_recall.csv", index=False)
+
+    # ---------------- D5: istatistiksel anlamlılık ----------------
+    d5 = []
+    for a, b in [(MAIN, BASELINE), (MAIN, "ntc.ntc"), (MAIN, "lnc.ltc"), ("ntc.ntc", BASELINE)]:
+        qids = sorted(evals[a]["per_query_ap"])
+        x1 = np.array([evals[a]["per_query_ap"][q] for q in qids])
+        x2 = np.array([evals[b]["per_query_ap"][q] for q in qids])
+        t = stats.ttest_rel(x1, x2)
+        wil = stats.wilcoxon(x1, x2)
+        d5.append({"A": a, "B": b, "MAP_A": round(x1.mean(), 4), "MAP_B": round(x2.mean(), 4),
+                   "fark": round(x1.mean() - x2.mean(), 4),
+                   "A_daha_iyi_sorgu": int((x1 > x2).sum()), "B_daha_iyi_sorgu": int((x1 < x2).sum()),
+                   "esit": int((x1 == x2).sum()),
+                   "t_istatistigi": round(float(t.statistic), 3), "t_test_p": float(f"{t.pvalue:.3g}"),
+                   "wilcoxon_p": float(f"{wil.pvalue:.3g}"),
+                   "anlamli_(p<0.05)": "evet" if t.pvalue < 0.05 and wil.pvalue < 0.05 else "hayır"})
+    pd.DataFrame(d5).to_csv(RESULTS / "d5_anlamlilik.csv", index=False)
+
+    # Sorgu bazında AP farkı (MAIN - BASELINE), sıralı
+    qids = sorted(evals[MAIN]["per_query_ap"])
+    diff = np.sort(np.array([evals[MAIN]["per_query_ap"][q] - evals[BASELINE]["per_query_ap"][q] for q in qids]))[::-1]
+    fig, ax = plt.subplots(figsize=(8, 4))
+    ax.bar(np.arange(len(diff)), diff, width=1.0, color=np.where(diff >= 0, C[0], C[1]))
+    ax.axhline(0, color=TEXT2, lw=0.8)
+    ax.set_xlabel("Sorgular (farka göre sıralı)")
+    ax.set_ylabel(f"AP({MAIN}) − AP({BASELINE})")
+    ax.set_title(f"D5 - Sorgu bazında AP farkı: {MAIN} vs {BASELINE}", loc="left")
+    ax.grid(axis="x", visible=False)
+    ax.text(0.99, 0.95, f"{MAIN} daha iyi: {(diff > 0).sum()} sorgu\n{BASELINE} daha iyi: {(diff < 0).sum()} sorgu",
+            transform=ax.transAxes, ha="right", va="top", fontsize=9, color=TEXT)
+    fig.savefig(FIGURES / "d5_sorgu_bazinda_fark.png")
+    plt.close(fig)
+
+    # ---------------- D6: örnek sorgu ----------------
+    ex_q = 1
+    d6 = []
+    for s in [BASELINE, MAIN]:
+        for rank, did in enumerate(runs[s][ex_q][:10], start=1):
+            d6.append({"sema": s, "sira": rank, "doc_id": did, "ilgili": "✓" if did in qrels[ex_q] else "",
+                       "uzunluk": idx.doc_len[did], "baslik": docs[did].title[:70]})
+    pd.DataFrame(d6).to_csv(RESULTS / "d6_ornek_sorgu.csv", index=False)
+    summary["ornek_sorgu"] = {"id": ex_q, "metin": queries[ex_q], "ilgili_sayisi": len(qrels[ex_q])}
+
+    summary["en_iyi_sema_MAP"] = d1.sort_values("MAP", ascending=False).iloc[0]["sema"]
+    (RESULTS / "ozet.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
+
+    pd.set_option("display.width", 200)
+    print("=== D0 ana deney ===")
+    print(pd.DataFrame(d0).to_string(index=False))
+    print(pd.DataFrame(d0t).to_string(index=False))
+    print("=== D1 ===")
+    print(d1[["sema", "P@5", "P@10", "R@10", "MAP", "R-Prec", "nDCG@10", "MRR@10", "S@10", "ort_sorgu_ms"]].to_string(index=False))
+    print(pd.DataFrame(d2).to_string(index=False))
+    print(d2b.to_string(index=False))
+    print(d2c.to_string(index=False))
+    print(json.dumps(avg_len, indent=1))
+    print(d3.to_string(index=False))
+    print(pd.DataFrame(d5).to_string(index=False))
+    print(pd.DataFrame(d6).to_string(index=False))
+    print(json.dumps(summary, indent=1, ensure_ascii=False, default=str))
+
+
+if __name__ == "__main__":
+    main()
