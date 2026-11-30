@@ -14,6 +14,14 @@ python -m streamlit run app.py
 
 Arayüz tarayıcıda açılır (açılmazsa `http://localhost:8501`). Python kurulu değilse aşağıdaki **Kurulum** bölümüne bakın.
 
+## Ekip ve modüller
+
+| Modül | Dosyalar | Sorumlu |
+|---|---|---|
+| 1. Veri, ön işleme, indeks ve arayüz | `vsm/data_loader.py`, `vsm/preprocessing.py`, `vsm/index.py` (InvertedIndex), `app.py`, `cli.py` | Kadir Burak |
+| 2. Ağırlıklandırma ve arama | `vsm/weighting.py`, `vsm/index.py` (TfidfMatrix), `vsm/search.py` | Utku Kutlu (ekip lideri) |
+| 3. Değerlendirme ve deneyler | `vsm/evaluation.py`, `experiments/run_experiments.py`, `tests/test_vsm.py` | Alper Muhammed Karhan |
+
 ## Veri seti neden İngilizce?
 
 Projede bilgi erişim alanının standart test koleksiyonu olan **Cranfield** kullanıldı: 1400 aerodinamik makale özeti, 225 sorgu ve her sorgu için uzmanlarca işaretlenmiş ilgili dokümanlar. Arama sonuçlarında görünen doküman başlıkları ve özetleri, Cranfield sorguları ve ilgililik etiketleri bu koleksiyonun orijinal İngilizce içeriğidir.
