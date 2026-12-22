@@ -162,15 +162,23 @@ with tab_compare:
 
 with tab_report:
     st.markdown("`python experiments/run_experiments.py` çıktıları (225 sorgu).")
-    files = [("Ana deney: ltc.ntc vs basit tf·idf, ilk 10", "d0_ana_deney_ilk10.csv"),
-             ("Ana deney: anlamlılık testleri", "d0_ana_deney_anlamlilik.csv"),
-             ("Tüm SMART şemaları", "d1_sema_karsilastirma.csv"),
-             ("Uzunluk gruplarına göre ilgili dokümanların Recall@10 değeri", "d2_grup_recall.csv")]
-    for title, fname in files:
-        path = RESULTS / fname
-        if path.exists():
-            st.subheader(title)
-            st.dataframe(pd.read_csv(path), hide_index=True)
-    fig = RESULTS.parent / "figures" / "d2_uzunluk_adaleti.png"
-    if fig.exists():
-        st.image(str(fig))
+    sections = [
+        ([("Ana deney: ltc.ntc vs basit tf·idf, ilk 10", "d0_ana_deney_ilk10.csv"),
+          ("Ana deney: anlamlılık testleri", "d0_ana_deney_anlamlilik.csv"),
+          ("Tüm SMART şemaları", "d1_sema_karsilastirma.csv"),
+          ("Uzunluk gruplarına göre ilgili dokümanların Recall@10 değeri", "d2_grup_recall.csv")],
+         "d2_uzunluk_adaleti.png"),
+        ([("Log tf ve doküman L2 normalizasyonunun ayrı etkisi", "d7_logtf_l2.csv"),
+          ("Pivoted normalizasyon: slope taraması", "d8_pivoted_slope.csv"),
+          ("Pivoted normalizasyon: çapraz doğrulanmış slope ile karşılaştırma", "d8_cv_anlamlilik.csv")],
+         "d8_pivoted_slope.png"),
+    ]
+    for files, fig_name in sections:
+        for title, fname in files:
+            path = RESULTS / fname
+            if path.exists():
+                st.subheader(title)
+                st.dataframe(pd.read_csv(path), hide_index=True)
+        fig = RESULTS.parent / "figures" / fig_name
+        if fig.exists():
+            st.image(str(fig))
