@@ -22,7 +22,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from .index import InvertedIndex, TfidfMatrix
-from .weighting import Scheme, dot_product, weigh_vector
+from .weighting import DEFAULT_SLOPE, Scheme, check_slope, dot_product, weigh_vector
 
 
 @dataclass
@@ -32,16 +32,23 @@ class SearchResult:
 
 
 class VSMSearcher:
-    def __init__(self, index: InvertedIndex, scheme: str = "ltc.ntc"):
+    def __init__(self, index: InvertedIndex, scheme: str = "ltc.ntc", slope: float = DEFAULT_SLOPE):
         self.index = index
-        self._matrices: dict[str, TfidfMatrix] = {}   # aynı doküman üçlüsü tekrar hesaplanmasın
-        self.set_scheme(scheme)
+        self.slope = DEFAULT_SLOPE
+        self._matrices: dict[tuple[str, float | None], TfidfMatrix] = {}   # aynı doküman üçlüsü tekrar hesaplanmasın
+        self.set_scheme(scheme, slope)
 
-    def set_scheme(self, scheme: str) -> None:
-        self.scheme = Scheme.parse(scheme)
-        key = str(self.scheme.doc)
+    def set_scheme(self, scheme: str, slope: float | None = None) -> None:
+        """slope verilmezse son kullanılan slope korunur."""
+        parsed = Scheme.parse(scheme)
+        if slope is not None:
+            check_slope(slope)
+            self.slope = slope
+        self.scheme = parsed
+        # slope sadece "u" matrisini değiştirir; diğerlerinde anahtara None yazılır ki slope değişince yeniden kurulmasın
+        key = (str(self.scheme.doc), self.slope if self.scheme.doc.norm == "u" else None)
         if key not in self._matrices:
-            self._matrices[key] = TfidfMatrix(self.index, self.scheme.doc)
+            self._matrices[key] = TfidfMatrix(self.index, self.scheme.doc, self.slope)
         self.tfidf = self._matrices[key]
 
     def query_weights(self, query: str) -> dict[str, float]:

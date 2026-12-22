@@ -5,6 +5,8 @@ Birim testleri. Çalıştırmak için proje kökünde:  python -m pytest -q   (v
 kodun da aynı şekilde bulduğunu doğrular.
 """
 
+import contextlib
+import io
 import math
 import sys
 from pathlib import Path
@@ -15,7 +17,7 @@ from vsm.evaluation import average_precision, interpolated_pr, ndcg_at_k, precis
 from vsm.index import InvertedIndex
 from vsm.preprocessing import Preprocessor
 from vsm.search import VSMSearcher
-from vsm.weighting import Scheme, df_weight, tf_weight
+from vsm.weighting import Scheme, df_weight, pivoted_divisor, tf_weight
 
 
 class SimpleTurkish:
@@ -121,6 +123,117 @@ def test_ltc_ntc_and_nnc_atc_match_textbook_formulas():
             assert [r.doc_id for r in got] == ref_top, (scheme, qid)
             for r in got:
                 assert math.isclose(r.score, ref[r.doc_id], rel_tol=1e-9)
+
+
+def test_pivoted_slope1_equals_ltc():
+    """slope = 1 iken bölen |v(d)| olur, yani ltu.ntc ile ltc.ntc aynı skor ve sırayı vermeli."""
+    from vsm import build_engine, load_queries
+    _, _, s = build_engine("ltc.ntc")
+    queries = load_queries()
+    for qid in [1, 2, 50, 100, 225]:
+        s.set_scheme("ltc.ntc")
+        ref = s.search(queries[qid], 20)
+        s.set_scheme("ltu.ntc", slope=1.0)
+        got = s.search(queries[qid], 20)
+        assert [r.doc_id for r in got] == [r.doc_id for r in ref], qid
+        for a, b in zip(got, ref):
+            assert math.isclose(a.score, b.score, rel_tol=1e-9)
+
+
+def test_pivoted_slope0_ranks_like_ltn():
+    """slope = 0 iken her doküman aynı sabite (pivot) bölünür: ltn.ntc ile aynı sıralama, skorlar 1/pivot katı."""
+    from vsm import build_engine, load_queries
+    _, _, s = build_engine("ltn.ntc")
+    queries = load_queries()
+    for qid in [1, 2, 50, 100, 225]:
+        s.set_scheme("ltn.ntc")
+        ref = s.search(queries[qid], 20)
+        s.set_scheme("ltu.ntc", slope=0.0)
+        got = s.search(queries[qid], 20)
+        assert [r.doc_id for r in got] == [r.doc_id for r in ref], qid
+        for a, b in zip(got, ref):
+            assert math.isclose(a.score, b.score / s.tfidf.pivot, rel_tol=1e-9)
+
+
+def test_pivoted_elle_hesap():
+    # A: tf(x)=3, tf(y)=4 -> |v(A)| = 5;  B: tf(z)=1 -> |v(B)| = 1;  pivot = (5 + 1) / 2 = 3
+    # slope = 0.6:  bölen(A) = 0.4·3 + 0.6·5 = 4.2,  bölen(B) = 0.4·3 + 0.6·1 = 1.8
+    docs = {1: "x x x y y y y", 2: "z"}
+    idx = InvertedIndex(SimpleTurkish()).build(docs)
+    s = VSMSearcher(idx, "nnu.nnn", slope=0.6)
+    assert math.isclose(s.tfidf.pivot, 3.0)
+    assert math.isclose(pivoted_divisor(5, 3, 0.6), 4.2) and math.isclose(pivoted_divisor(1, 3, 0.6), 1.8)
+    a, b = s.tfidf.doc_vector(1), s.tfidf.doc_vector(2)
+    assert math.isclose(a["x"], 3 / 4.2) and math.isclose(a["y"], 4 / 4.2)
+    assert math.isclose(b["z"], 1 / 1.8)
+    assert math.isclose(s.search("x")[0].score, 3 / 4.2)
+
+
+def test_pivoted_sorguda_kullanilamaz():
+    for code in ["ltc.ntu", "ltu.ltu"]:
+        try:
+            Scheme.parse(code)
+        except ValueError as e:
+            assert "sadece doküman" in str(e)
+        else:
+            raise AssertionError(code)
+    assert str(Scheme.parse("ltu.ntc").doc) == "ltu"
+
+
+def test_slope_matris_onbellek_anahtari():
+    docs = {1: "x x x y y y y", 2: "z", 3: "x z"}
+    idx = InvertedIndex(SimpleTurkish()).build(docs)
+    s = VSMSearcher(idx, "ltu.ntc", slope=0.6)
+    m06 = s.tfidf
+    s.set_scheme("ltu.ntc", slope=0.3)
+    assert s.tfidf is not m06 and s.tfidf.slope == 0.3
+    s.set_scheme("ltu.ntc", slope=0.6)
+    assert s.tfidf is m06
+    s.set_scheme("ltc.ntc", slope=0.6)
+    ltc = s.tfidf
+    s.set_scheme("ltc.ntc", slope=0.3)
+    assert s.tfidf is ltc
+
+
+def _run_cli(*argv):
+    """cli.main'i çalıştırır; (çıkış kodu, stdout, stderr) döndürür."""
+    import cli
+    out, err = io.StringIO(), io.StringIO()
+    code = 0
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try:
+            cli.main(list(argv))
+        except SystemExit as e:
+            code = e.code
+    return code, out.getvalue(), err.getvalue()
+
+
+def test_cli_gecersiz_argumanlar_kisa_turkce_hata():
+    cases = [
+        (["--qid", "0"], "--qid 1 ile 225 arasında olmalı"),
+        (["--qid", "226"], "--qid 1 ile 225 arasında olmalı"),
+        (["--qid", "abc"], "--qid tam sayı olmalı"),
+        (["x", "--scheme", "ltc"], "--scheme: Geçersiz SMART şeması"),
+        (["x", "--scheme", "xyz.ntc"], "--scheme: Geçersiz SMART kodu"),
+        (["x", "--scheme", "ltc.ntu"], "sadece doküman"),
+        (["x", "--compare", "abc"], "--compare: Geçersiz SMART şeması"),
+        (["x", "--slope", "1.5"], "--slope 0 ile 1 arasında olmalı"),
+        (["x", "--slope", "-0.1"], "--slope 0 ile 1 arasında olmalı"),
+        (["x", "--slope", "abc"], "--slope sayı olmalı"),
+        (["x", "--k", "0"], "--k en az 1 olmalı"),
+        (["x", "--k", "-5"], "--k en az 1 olmalı"),
+        (["x", "--k", "abc"], "--k tam sayı olmalı"),
+    ]
+    for argv, expected in cases:
+        code, out, err = _run_cli(*argv)
+        assert code == 2, argv
+        assert err.startswith("Hata: ") and expected in err, (argv, err)
+        assert "Traceback" not in err and "usage:" not in err and out == "", (argv, err)
+
+
+def test_cli_sinirdaki_gecerli_argumanlar():
+    code, out, _ = _run_cli("--qid", "225", "--k", "1", "--scheme", "ltu.ntc", "--slope", "0")
+    assert code == 0 and "ltu.ntc (slope=0)" in out and "1 sonuç" in out
 
 
 def test_metrics():

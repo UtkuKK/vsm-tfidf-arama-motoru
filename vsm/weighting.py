@@ -18,8 +18,12 @@ Her üçlünün harfleri sırasıyla:
     3. harf - Normalizasyon
         n (none)      : normalizasyon yok
         c (cosine)    : vektörü L2 (Öklid) uzunluğuna böl -> birim vektör
+        u (pivoted)   : vektörü (1 - slope) * pivot + slope * |v(d)| değerine böl
+                        (Singhal ve ark., 1996). |v(d)| L2 uzunluğu, pivot tüm
+                        dokümanların L2 uzunluklarının ortalaması. Sadece doküman tarafında.
 
 Örnek: "ltc.ntc" -> doküman: log tf * idf, cosine norm;  sorgu: ham tf * idf, cosine norm.
+       "ltu.ntc" -> doküman: log tf * idf, pivoted norm; sorgu: ham tf * idf, cosine norm.
 Kosinüs benzerliği iki birim vektörün iç çarpımıdır: sim(q, d) = v(q) · v(d)
 """
 
@@ -30,7 +34,9 @@ from dataclasses import dataclass
 
 TF_CODES = {"n", "l", "a", "b"}
 DF_CODES = {"n", "t", "p"}
-NORM_CODES = {"n", "c"}
+NORM_CODES = {"n", "c", "u"}
+DOC_ONLY_NORM_CODES = {"u"}
+DEFAULT_SLOPE = 0.6
 
 
 @dataclass(frozen=True)
@@ -56,8 +62,17 @@ class Scheme:
 
     @classmethod
     def parse(cls, code: str) -> "Scheme":
-        d, q = code.lower().split(".")
-        return cls(Triple.parse(d), Triple.parse(q))
+        parts = code.lower().split(".")
+        if len(parts) != 2:
+            raise ValueError(f"Geçersiz SMART şeması: {code!r}. Biçim 'ddd.qqq' olmalı (ör. ltc.ntc).")
+        d, q = parts
+        query = Triple.parse(q)
+        if query.norm in DOC_ONLY_NORM_CODES:
+            raise ValueError(
+                f"Geçersiz SMART şeması: {code!r}. '{query.norm}' (pivoted) normalizasyonu sadece doküman "
+                f"tarafında kullanılabilir; sorgu üçlüsünün 3. harfi 'n' veya 'c' olmalı (ör. ltu.ntc)."
+            )
+        return cls(Triple.parse(d), query)
 
     def __str__(self) -> str:
         return f"{self.doc}.{self.query}"
@@ -106,10 +121,25 @@ def l2_norm(v: dict[str, float]) -> float:
     return math.sqrt(sum(w * w for w in v.values()))
 
 
-def weigh_vector(tf_counts: dict[str, int], triple: Triple, df: dict[str, int], n_docs: int) -> dict[str, float]:
+def check_slope(slope: float) -> None:
+    if not 0.0 <= slope <= 1.0:
+        raise ValueError(f"slope 0 ile 1 arasında olmalı, verilen: {slope}")
+
+
+def pivoted_divisor(length: float, pivot: float, slope: float) -> float:
+    """
+    Pivoted normalizasyon böleni:  (1 - slope) * pivot + slope * |v(d)|
+    slope = 1 -> |v(d)| (cosine ile aynı);  slope = 0 -> pivot (her dokümana aynı sabit).
+    """
+    return (1.0 - slope) * pivot + slope * length
+
+
+def weigh_vector(tf_counts: dict[str, int], triple: Triple, df: dict[str, int], n_docs: int,
+                 pivot: float | None = None, slope: float = DEFAULT_SLOPE) -> dict[str, float]:
     """
     Bir doküman ya da sorgunun {terim: tf} sözlüğünü {terim: ağırlık} sözlüğüne çevirir.
     Sözlükte olmayan (df bilinmeyen) terimler atılır, çünkü hiçbir dokümanla eşleşemezler.
+    pivot ve slope sadece "u" normalizasyonunda kullanılır.
     """
     max_tf = max(tf_counts.values(), default=1)
     w = {}
@@ -123,4 +153,10 @@ def weigh_vector(tf_counts: dict[str, int], triple: Triple, df: dict[str, int], 
         length = l2_norm(w)
         if length > 0:
             w = {t: v / length for t, v in w.items()}
+    elif triple.norm == "u":
+        if pivot is None:
+            raise ValueError("'u' normalizasyonu için pivot (ortalama doküman uzunluğu) verilmeli")
+        divisor = pivoted_divisor(l2_norm(w), pivot, slope)
+        if divisor > 0:
+            w = {t: v / divisor for t, v in w.items()}
     return w

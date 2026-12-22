@@ -5,14 +5,33 @@ Vektör Uzayı Modeli (VSM), TF-IDF ağırlıklandırma ve kosinüs benzerliği 
 
 ## Hızlı başlangıç
 
-`vsm_arama` klasöründe bir terminal açıp sırayla:
+Python 3.10+ ve Git kuruluysa terminalde sırayla aşağıdaki komutları çalıştırın. Kurulu değillerse aşağıdaki **Kurulum** bölümüne bakın.
 
-```bash
+**Windows (PowerShell):**
+
+```powershell
+git clone https://github.com/UtkuKK/vsm-tfidf-arama-motoru
+cd vsm-tfidf-arama-motoru
+python -m venv .venv
+.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 python -m streamlit run app.py
 ```
 
-Arayüz tarayıcıda açılır (açılmazsa `http://localhost:8501`). Python kurulu değilse aşağıdaki **Kurulum** bölümüne bakın.
+**macOS / Linux:**
+
+```bash
+git clone https://github.com/UtkuKK/vsm-tfidf-arama-motoru
+cd vsm-tfidf-arama-motoru
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m streamlit run app.py
+```
+
+Arayüz tarayıcıda açılır (açılmazsa `http://localhost:8501`).
+
+> **Not:** Arayüz `python app.py` ile açılmaz. Bu komut sadece "missing ScriptRunContext" uyarıları basıp kapanır. Streamlit uygulaması her zaman `python -m streamlit run app.py` ile başlatılır.
 
 ## Ekip ve modüller
 
@@ -51,7 +70,7 @@ Doğruluk testi: `tests/test_vsm.py` ltc.ntc, nnc.atc ve ntn.ntn sonuçlarını,
 
 ## Kurulum
 
-Proje **Python 3.10 veya üstü** gerektirir (Python 3.12 ile test edildi). İnternet bağlantısı sadece paket kurulumu için gerekir; veri seti proje klasörünün içindedir.
+Proje **Python 3.10 veya üstü** gerektirir (Python 3.12 ile test edildi). İnternet bağlantısı sadece projeyi indirmek ve paketleri kurmak için gerekir; veri seti proje klasörünün içindedir. Adımları sırayla izleyin.
 
 ### 1. Python'u kur
 
@@ -69,21 +88,68 @@ python --version
   ```
   ya da [python.org/downloads](https://www.python.org/downloads/) adresinden Python 3.12'yi indir ve kurulumun ilk ekranında **"Add python.exe to PATH"** kutusunu işaretle.
 - **macOS:** `brew install python@3.12` ya da python.org'dan indir.
-- **Linux:** Dağıtımın paket yöneticisiyle (`sudo apt install python3 python3-pip`).
+- **Linux:** Dağıtımın paket yöneticisiyle (`sudo apt install python3 python3-pip python3-venv`).
 
 Kurulumdan sonra terminali (VS Code kullanıyorsan VS Code'u) **kapatıp yeniden aç** ve `python --version` ile tekrar kontrol et.
 
 > Windows'ta kurulumdan sonra hâlâ "Python bulunamadı" yazıyorsa: Ayarlar → Uygulamalar → Gelişmiş uygulama ayarları → **Uygulama yürütme diğer adları** → `python.exe` ve `python3.exe` seçeneklerini kapat. macOS ve Linux'ta komut `python` yerine `python3` olabilir.
 
-### 2. Paketleri kur
+### 2. Projeyi indir
 
-Proje klasöründe (`vsm_arama`) terminal açıp:
+`git --version` bir sürüm yazmıyorsa önce Git'i kur: Windows'ta `winget install Git.Git`, macOS'ta `xcode-select --install`, Linux'ta `sudo apt install git`.
+
+```bash
+git clone https://github.com/UtkuKK/vsm-tfidf-arama-motoru
+cd vsm-tfidf-arama-motoru
+```
+
+Git kullanmadan da indirebilirsin: GitHub sayfasında **Code → Download ZIP**, sonra ZIP'i aç ve terminalde açılan klasöre `cd` ile gir.
+
+Sonraki bütün komutlar bu `vsm-tfidf-arama-motoru` klasöründe çalıştırılır.
+
+### 3. Sanal ortam oluştur ve etkinleştir
+
+Sanal ortam, paketleri sadece bu projeye kurar; bilgisayardaki diğer Python projelerini etkilemez. Ortam `.venv` klasöründe tutulur (`.gitignore` bu klasörü dışarıda bırakır).
+
+**Windows (PowerShell):**
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+```
+
+PowerShell "running scripts is disabled on this system" hatası verirse bir kez `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` çalıştırıp tekrar dene. Komut İstemi (cmd) kullanıyorsan etkinleştirme komutu `.venv\Scripts\activate.bat` olur.
+
+**macOS / Linux:**
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+Etkinleştirince satırın başında `(.venv)` görünür. Bundan sonra her işletim sisteminde komut `python`'dur. Terminali her kapatıp açtığında projeye dönmek için sadece etkinleştirme komutunu tekrar çalıştırman yeterli; ortamdan çıkmak için `deactivate`.
+
+### 4. Paketleri kur
+
+Sanal ortam etkinken:
 
 ```bash
 python -m pip install -r requirements.txt
 ```
 
-Bu komut `requirements.txt` içindeki paketleri (numpy, scipy, pandas, matplotlib, nltk, streamlit) tek seferde kurar. Bir kez yapılması yeterlidir.
+Bu komut `requirements.txt` içindeki paketleri (numpy, scipy, pandas, matplotlib, nltk, streamlit, pytest) tek seferde kurar. Bir kez yapılması yeterlidir.
+
+### 5. Çalıştır
+
+```bash
+python -m streamlit run app.py
+```
+
+Arayüz tarayıcıda açılır (açılmazsa `http://localhost:8501`). Durdurmak için terminalde `Ctrl+C`.
+
+> Arayüz `python app.py` ile **açılmaz**: bu komut sadece "missing ScriptRunContext" uyarıları basıp kapanır. Streamlit uygulamaları `python -m streamlit run app.py` ile başlatılır.
+
+Komut satırı arayüzü, deneyler ve testler için aşağıdaki **Çalıştırma** tablosuna bakın.
 
 ## Çalıştırma
 
@@ -93,18 +159,49 @@ Bu komut `requirements.txt` içindeki paketleri (numpy, scipy, pandas, matplotli
 | Komut satırından arama | `python cli.py "flutter of wings at supersonic speed"` |
 | Şema seçerek arama | `python cli.py "heat transfer" --scheme nnc.atc --k 5` |
 | Skor dökümüyle arama | `python cli.py "boundary layer" --explain` |
-| ltc.ntc ile basit tf·idf yan yana (Cranfield sorgusu 67) | `python cli.py --qid 67 --compare ntn.ntn` |
+| ltc.ntc ile basit tf·idf yan yana (Cranfield sorgusu 67) | `python cli.py --qid 67 --compare ntn.ntn` (arayüzde: Şema karşılaştırma → **Örnek demo**) |
+| Pivoted normalizasyonla arama | `python cli.py "wing flutter" --scheme ltu.ntc --slope 0.7` |
 | Tüm deneyler | `python experiments/run_experiments.py` (~10 sn) |
-| Testler | `python tests/test_vsm.py` (veya `python -m pytest -q`) |
+| Testler | `python -m pytest -q` (veya `python tests/test_vsm.py`) |
+
+Geçersiz bir argümanda (`--qid` 1-225 dışında, tanınmayan `--scheme`/`--compare` kodu, 0-1 dışında `--slope`, 1'den küçük `--k`) `cli.py` kısa bir Türkçe hata mesajı basar ve 2 koduyla çıkar.
+
+## Pivoted normalizasyon (SMART "u")
+
+SMART kodunun 3. harfi `u` olduğunda doküman vektörü L2 uzunluğuna değil, Singhal, Buckley ve Mitra'nın (1996) pivoted uzunluk normalizasyonuna göre bölünür:
+
+```
+w(t, d) = ağırlık(t, d) / [ (1 - slope) · pivot + slope · |v(d)| ]
+```
+
+- `|v(d)|`: dokümanın normalize edilmemiş ağırlık vektörünün L2 (Öklid) uzunluğu (aynı tf ve idf harfleriyle; ör. `ltu` için `ltn` vektörü).
+- `pivot`: tüm dokümanların `|v(d)|` değerlerinin ortalaması.
+- `slope`: 0 ile 1 arasında, **varsayılan 0.6**. `slope = 1` iken bölen `|v(d)|` olur ve sonuç `c` (cosine) ile aynıdır; `slope = 0` iken her doküman aynı sabite (pivot) bölünür ve sıralama `n` (normalizasyonsuz) ile aynıdır.
+
+`u` sadece doküman tarafında kullanılabilir; sorgu üçlüsünde (ör. `ltc.ntu`) Türkçe bir hata verilir. Arayüzde iki hazır şema vardır:
+
+| Şema | Doküman | Sorgu |
+|---|---|---|
+| `ltu.ntc` | log tf · idf, pivoted norm | ham tf · idf, cosine |
+| `lnu.ltc` | log tf (idf yok), pivoted norm | log tf · idf, cosine |
+
+Komut satırında slope `--slope` ile verilir:
+
+```bash
+python cli.py "wing flutter" --scheme ltu.ntc --slope 0.7
+python cli.py --qid 67 --scheme ltu.ntc --compare ltc.ntc --slope 0.6
+```
+
+Arayüzde `u` şeması seçildiğinde slope kaydırıcısı görünür. Bu şemaların Cranfield üzerindeki karşılaştırma deneyi henüz yapılmadı; `results/` klasöründe sonuçları yoktur.
 
 ## Proje yapısı
 
 ```
-vsm_arama/
+vsm-tfidf-arama-motoru/
 ├── vsm/                      # Arama motoru kütüphanesi
 │   ├── data_loader.py        # Cranfield dokümanları, sorguları, qrels
 │   ├── preprocessing.py      # küçük harf, RegEx tokenization, stop-word, Porter stemming
-│   ├── weighting.py          # SMART: tf (n,l,a,b) · df (n,t,p) · norm (n,c); nokta çarpım, L2 norm
+│   ├── weighting.py          # SMART: tf (n,l,a,b) · df (n,t,p) · norm (n,c,u); nokta çarpım, L2 norm
 │   ├── index.py              # Ters indeks + seyrek (CSR) TF-IDF matrisi
 │   ├── search.py             # Sorgu vektörü, nokta çarpım / kosinüs skoru, top-K
 │   └── evaluation.py         # P@k, R@k, MRR, S@k, AP/MAP, R-Prec, nDCG@k, 11 noktalı P-R
@@ -113,8 +210,10 @@ vsm_arama/
 ├── figures/                  # deney grafikleri (PNG)
 ├── tests/test_vsm.py         # birim + bağımsız doğrulama testleri
 ├── data/cranfield/           # 1400 doküman, 225 sorgu, ilgililik etiketleri
+├── .streamlit/config.toml    # Streamlit ayarları (e-posta sorusu ve kullanım istatistiği kapalı)
 ├── app.py                    # Streamlit web arayüzü
-└── cli.py                    # Komut satırı arayüzü
+├── cli.py                    # Komut satırı arayüzü
+└── requirements.txt          # Python paketleri
 ```
 
 ## Ana deney sonucu (225 sorgu, ilk 10 sonuç)

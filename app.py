@@ -15,8 +15,10 @@ import streamlit as st
 
 from vsm import build_engine, load_qrels, load_queries
 from vsm.evaluation import average_precision, ndcg_at_k, precision_at_k
+from vsm.weighting import DEFAULT_SLOPE, Scheme
 
-SCHEMES = ["lnc.ltc", "nnc.atc", "ntc.ntc", "ltc.ntc", "ltc.ltc", "ltn.ltn", "nnc.nnc", "ntn.ntn", "nnn.nnn"]
+SCHEMES = ["lnc.ltc", "nnc.atc", "ntc.ntc", "ltc.ntc", "ltc.ltc", "ltn.ltn", "nnc.nnc", "ntn.ntn", "nnn.nnn",
+           "ltu.ntc", "lnu.ltc"]
 
 st.set_page_config(page_title="VSM Arama Motoru", page_icon="🔎", layout="wide")
 
@@ -54,18 +56,34 @@ with st.sidebar:
     k = st.slider("Sonuç sayısı", 5, 50, 10)
     st.divider()
     st.subheader("Test sorgusu (isteğe bağlı)")
-    test_qid = st.selectbox("Cranfield sorgusu", [None] + list(queries),
+    test_qid = st.selectbox("Cranfield sorgusu", [None] + list(queries), key="test_qid",
                             format_func=lambda q: "— serbest arama —" if q is None else f"{q}: {queries[q][:45]}...",
                             help="Seçilirse ilgili dokümanlar ✅ ile işaretlenir ve P@k, nDCG@k, AP hesaplanır.")
     st.divider()
     st.caption("SMART kodu `ddd.qqq` = doküman.sorgu  \n"
                "1. harf tf: n=ham, l=1+log10(tf), a=augmented  \n"
                "2. harf idf: n=yok, t=log10(N/df)  \n"
-               "3. harf norm: n=yok, c=L2 (cosine)")
+               "3. harf norm: n=yok, c=L2 (cosine), u=pivoted (sadece doküman)")
 
 default_q = queries[test_qid] if test_qid else "heat transfer in hypersonic boundary layer"
 query = st.text_input("Sorgu", value=default_q)
 relevant = qrels.get(test_qid, set()) if test_qid else set()
+
+
+def slope_input(schemes: list[str], key: str) -> float:
+    """Seçili şemalardan biri pivoted ("u") ise slope kaydırıcısını gösterir."""
+    if not any(Scheme.parse(sc).doc.norm == "u" for sc in schemes):
+        return DEFAULT_SLOPE
+    return st.slider("Slope (pivoted normalizasyon)", 0.0, 1.0, DEFAULT_SLOPE, 0.05, key=key,
+                     help="Bölen = (1 - slope) · pivot + slope · |v(d)|. "
+                          "slope = 1 cosine ile aynı; küçüldükçe uzun dokümanlar öne çıkar.")
+
+
+def load_demo():
+    """Karşılaştırma sekmesinin örneği: Cranfield sorgu 67, ltc.ntc ile basit tf·idf (ntn.ntn) yan yana."""
+    st.session_state["test_qid"] = 67
+    st.session_state["sa"] = "ltc.ntc"
+    st.session_state["sb"] = "ntn.ntn"
 
 
 def quality(scheme_code: str) -> dict:
@@ -97,8 +115,9 @@ tab_search, tab_compare, tab_report = st.tabs(["Arama", "Şema karşılaştırma
 
 with tab_search:
     scheme = st.selectbox("SMART şeması (doküman.sorgu)", SCHEMES, index=SCHEMES.index("ltc.ntc"))
+    slope = slope_input([scheme], key="slope_search")
     if query:
-        searcher.set_scheme(scheme)
+        searcher.set_scheme(scheme, slope)
         results, ms = searcher.timed_search(query, k)
         q_terms = list(searcher.query_weights(query))
         c1, c2, c3, c4 = st.columns(4)
@@ -115,14 +134,20 @@ with tab_search:
 with tab_compare:
     st.markdown("Aynı sorgunun ilk sonuçları iki şemayla yan yana. Varsayılan: projenin ana deneyi, "
                 "**ltc.ntc** ile **basit tf·idf** (ntn.ntn: ham tf × idf, normalizasyon yok).")
+    st.button("Örnek demo: Cranfield sorgu 67", on_click=load_demo,
+              help="Soldaki menüde Cranfield sorgu 67'yi seçer, şemaları ltc.ntc ve ntn.ntn yapar.")
     a_col, b_col = st.columns(2)
-    scheme_a = a_col.selectbox("Sol şema", SCHEMES, index=SCHEMES.index("ltc.ntc"), key="sa")
-    scheme_b = b_col.selectbox("Sağ şema", SCHEMES, index=SCHEMES.index("ntn.ntn"), key="sb")
+    # Varsayılanlar index= yerine session_state ile verilir; demo butonu bu anahtarları değiştirince Streamlit uyarı vermesin
+    st.session_state.setdefault("sa", "ltc.ntc")
+    st.session_state.setdefault("sb", "ntn.ntn")
+    scheme_a = a_col.selectbox("Sol şema", SCHEMES, key="sa")
+    scheme_b = b_col.selectbox("Sağ şema", SCHEMES, key="sb")
+    slope_cmp = slope_input([scheme_a, scheme_b], key="slope_compare")
     if query:
         q_terms = list(searcher.query_weights(query))
         for col, sc in [(a_col, scheme_a), (b_col, scheme_b)]:
             with col:
-                searcher.set_scheme(sc)
+                searcher.set_scheme(sc, slope_cmp)
                 res = searcher.search(query, k)
                 avg = sum(index.doc_len[r.doc_id] for r in res) / max(len(res), 1)
                 m1, m2 = st.columns(2)

@@ -17,7 +17,7 @@ from .evaluation import evaluate_run
 from .index import InvertedIndex, TfidfMatrix
 from .preprocessing import Preprocessor
 from .search import VSMSearcher
-from .weighting import Scheme
+from .weighting import DEFAULT_SLOPE, Scheme
 
 __all__ = [
     "load_documents", "load_queries", "load_qrels", "Preprocessor", "InvertedIndex",
@@ -25,9 +25,10 @@ __all__ = [
 ]
 
 
-def build_engine(scheme: str = "ltc.ntc", remove_stopwords: bool = True, stem: bool = True):
+def build_engine(scheme: str = "ltc.ntc", remove_stopwords: bool = True, stem: bool = True,
+                 slope: float = DEFAULT_SLOPE):
     """Kısayol: veriyi yükle, indeksi kur, arayıcıyı döndür."""
     docs = load_documents()
     pre = Preprocessor(remove_stopwords=remove_stopwords, stem=stem)
     index = InvertedIndex(pre).build({d: doc.full_text for d, doc in docs.items()})
-    return docs, index, VSMSearcher(index, scheme)
+    return docs, index, VSMSearcher(index, scheme, slope)

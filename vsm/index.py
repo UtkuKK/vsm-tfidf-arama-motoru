@@ -10,7 +10,7 @@ TfidfMatrix
     Seçilen SMART doküman üçlüsüne (ör. "ltc") göre her dokümanın ağırlık
     vektörünü hesaplar ve hepsini SEYREK MATRİS (scipy CSR) olarak saklar.
         satır = doküman, sütun = terim, hücre = w(t, d)
-    1400 x ~4500'lük matrisin %99'dan fazlası sıfır olduğu için yoğun (dense)
+    1400 x ~4500'lük matrisin %98,7'si sıfır olduğu için yoğun (dense)
     matris yerine sadece sıfır olmayan değerleri tutan CSR formatı kullanılır.
 
 Not: Ağırlıkların hesabı scikit-learn gibi hazır bir TF-IDF sınıfıyla değil,
@@ -26,7 +26,7 @@ import numpy as np
 from scipy import sparse
 
 from .preprocessing import Preprocessor
-from .weighting import Triple, weigh_vector
+from .weighting import DEFAULT_SLOPE, Triple, check_slope, l2_norm, weigh_vector
 
 
 class InvertedIndex:
@@ -74,19 +74,30 @@ class InvertedIndex:
 class TfidfMatrix:
     """Bir SMART doküman üçlüsü için doküman-terim ağırlık matrisi."""
 
-    def __init__(self, index: InvertedIndex, doc_triple: Triple):
+    def __init__(self, index: InvertedIndex, doc_triple: Triple, slope: float = DEFAULT_SLOPE):
+        check_slope(slope)
         self.index = index
         self.triple = doc_triple
+        self.slope = slope
         self.terms = sorted(index.postings)                      # sütun sırası
         self.term_col = {t: i for i, t in enumerate(self.terms)}
         self.doc_ids = sorted(index.doc_tf)                      # satır sırası
         self.doc_row = {d: i for i, d in enumerate(self.doc_ids)}
+        self.pivot = self._pivot() if doc_triple.norm == "u" else None
         self.matrix = self._build()
+
+    def _pivot(self) -> float:
+        """Aynı tf ve df bileşenleriyle, normalizasyonsuz doküman vektörlerinin ortalama L2 uzunluğu."""
+        raw = Triple(self.triple.tf, self.triple.df, "n")
+        lengths = [l2_norm(weigh_vector(self.index.doc_tf[d], raw, self.index.df, self.index.n_docs))
+                   for d in self.doc_ids]
+        return sum(lengths) / len(lengths)
 
     def _build(self) -> sparse.csr_matrix:
         rows, cols, vals = [], [], []
         for r, doc_id in enumerate(self.doc_ids):
-            weights = weigh_vector(self.index.doc_tf[doc_id], self.triple, self.index.df, self.index.n_docs)
+            weights = weigh_vector(self.index.doc_tf[doc_id], self.triple, self.index.df, self.index.n_docs,
+                                   pivot=self.pivot, slope=self.slope)
             for term, w in weights.items():
                 rows.append(r)
                 cols.append(self.term_col[term])
