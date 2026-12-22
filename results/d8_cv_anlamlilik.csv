@@ -1,0 +1,10 @@
+A,B,metrik,ort_A,ort_B,fark,A_daha_iyi_sorgu,B_daha_iyi_sorgu,esit,t_test_p,t_test_p_holm,wilcoxon_p,wilcoxon_p_holm,anlamli_holm_(p<0.05)
+ltu.ntc (CV),ltc.ntc,P@10,0.2191,0.2133,0.0058,37,23,165,0.118,0.589,0.431,1.0,hayır
+ltu.ntc (CV),ltc.ntc,nDCG@10,0.3589,0.3437,0.0152,97,62,66,0.00861,0.0689,0.00789,0.0631,hayır
+ltu.ntc (CV),ltc.ntc,AP,0.2856,0.2721,0.0135,130,83,12,0.00262,0.0236,0.00101,0.0091,evet
+ltu.ntc (CV),ntc.ntc,P@10,0.2191,0.2324,-0.0133,40,57,128,0.0309,0.217,0.0135,0.0943,hayır
+ltu.ntc (CV),ntc.ntc,nDCG@10,0.3589,0.3689,-0.0099,80,97,48,0.245,0.959,0.179,0.715,hayır
+ltu.ntc (CV),ntc.ntc,AP,0.2856,0.2909,-0.0053,101,112,12,0.379,0.959,0.363,1.0,hayır
+lnu.ltc (CV),lnc.ltc,P@10,0.2338,0.2329,0.0009,26,24,175,0.79,0.959,0.603,1.0,hayır
+lnu.ltc (CV),lnc.ltc,nDCG@10,0.3871,0.3802,0.0068,90,71,64,0.24,0.959,0.142,0.71,hayır
+lnu.ltc (CV),lnc.ltc,AP,0.3091,0.3007,0.0084,117,97,11,0.0889,0.533,0.0376,0.226,hayır

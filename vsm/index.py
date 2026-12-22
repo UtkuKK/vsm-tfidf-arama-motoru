@@ -10,7 +10,7 @@ TfidfMatrix
     Seçilen SMART doküman üçlüsüne (ör. "ltc") göre her dokümanın ağırlık
     vektörünü hesaplar ve hepsini SEYREK MATRİS (scipy CSR) olarak saklar.
         satır = doküman, sütun = terim, hücre = w(t, d)
-    1400 x ~4500'lük matrisin %98,7'si sıfır olduğu için yoğun (dense)
+    1400 x 4671'lik matrisin %98,7'si sıfır olduğu için yoğun (dense)
     matris yerine sadece sıfır olmayan değerleri tutan CSR formatı kullanılır.
 
 Not: Ağırlıkların hesabı scikit-learn gibi hazır bir TF-IDF sınıfıyla değil,

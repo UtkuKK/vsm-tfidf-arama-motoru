@@ -178,6 +178,8 @@ w(t, d) = ağırlık(t, d) / [ (1 - slope) · pivot + slope · |v(d)| ]
 - `pivot`: tüm dokümanların `|v(d)|` değerlerinin ortalaması.
 - `slope`: 0 ile 1 arasında, **varsayılan 0.6**. `slope = 1` iken bölen `|v(d)|` olur ve sonuç `c` (cosine) ile aynıdır; `slope = 0` iken her doküman aynı sabite (pivot) bölünür ve sıralama `n` (normalizasyonsuz) ile aynıdır.
 
+> Not: Manning Şekil 6.15'te `u` *pivoted unique* (benzersiz terim sayısı) demektir; bu projede `u`, L2 uzunluğuna uygulanan pivoted normalizasyon için kullanılır.
+
 `u` sadece doküman tarafında kullanılabilir; sorgu üçlüsünde (ör. `ltc.ntu`) Türkçe bir hata verilir. Arayüzde iki hazır şema vardır:
 
 | Şema | Doküman | Sorgu |
@@ -192,7 +194,7 @@ python cli.py "wing flutter" --scheme ltu.ntc --slope 0.7
 python cli.py --qid 67 --scheme ltu.ntc --compare ltc.ntc --slope 0.6
 ```
 
-Arayüzde `u` şeması seçildiğinde slope kaydırıcısı görünür. Bu şemaların Cranfield üzerindeki karşılaştırma deneyi henüz yapılmadı; `results/` klasöründe sonuçları yoktur.
+Arayüzde `u` şeması seçildiğinde slope kaydırıcısı görünür. Bu şemaların Cranfield üzerindeki karşılaştırma deneyi D8'dir (aşağıda).
 
 ## Proje yapısı
 
@@ -205,7 +207,7 @@ vsm-tfidf-arama-motoru/
 │   ├── index.py              # Ters indeks + seyrek (CSR) TF-IDF matrisi
 │   ├── search.py             # Sorgu vektörü, nokta çarpım / kosinüs skoru, top-K
 │   └── evaluation.py         # P@k, R@k, MRR, S@k, AP/MAP, R-Prec, nDCG@k, 11 noktalı P-R
-├── experiments/run_experiments.py   # D0-D6 deneyleri
+├── experiments/run_experiments.py   # D0-D8 deneyleri
 ├── results/                  # deney tabloları (CSV/JSON)
 ├── figures/                  # deney grafikleri (PNG)
 ├── tests/test_vsm.py         # birim + bağımsız doğrulama testleri
@@ -228,3 +230,58 @@ vsm-tfidf-arama-motoru/
 | S@10 | 0,796 | 0,818 | +2,2 puan | – |
 
 L2 normalizasyonu olmadan uzun dokümanların ilgili olanları ilk 10'a 4,7 kat daha kolay giriyor (en uzun grupta Recall@10 0,43, en kısa grupta 0,09). ltc.ntc bu farkı 1,9 kata indiriyor ama yönünü çeviriyor; en adil dağılım ntc.ntc'de (1,2 kat). Tüm şemalar arasında en yüksek MAP lnc.ltc'de (0,301). Ayrıntılar proje raporunda.
+
+## D7 - Log tf ve L2 normalizasyonunun ayrı etkisi (225 sorgu)
+
+Dört şemada da sorgu tarafı `ntc`; doküman tarafında tf bileşeni (ham / log) ve L2 normalizasyonu (yok / var) değişir. Dosyalar: `results/d7_logtf_l2.csv`, `figures/d7_logtf_l2.png`.
+
+| Şema | tf | Doküman L2 | P@10 | nDCG@10 | MAP |
+|---|---|---|---|---|---|
+| `ntn.ntc` | ham | yok | 0,190 | 0,309 | 0,243 |
+| `ltn.ntc` | log | yok | 0,201 | 0,335 | 0,268 |
+| `ntc.ntc` | ham | L2 | 0,232 | 0,369 | 0,291 |
+| `ltc.ntc` | log | L2 | 0,213 | 0,344 | 0,272 |
+
+## D8 - Pivoted normalizasyon (ltu.ntc, lnu.ltc)
+
+Slope 0,0-1,0 arasında 0,1 adımla tarandı. Oran sütunu: D2'deki beş uzunluk grubunda ilgili dokümanların Recall@10 değerlerinin en yükseğinin en düşüğüne oranı. Dosyalar: `results/d8_pivoted_slope.csv`, `results/d8_cv_secilen_slope.csv`, `results/d8_cv_anlamlilik.csv`, `figures/d8_pivoted_slope.png`.
+
+**Slope taraması (225 sorgunun tamamı):**
+
+| slope | ltu.ntc P@10 | ltu.ntc nDCG@10 | ltu.ntc MAP | ltu.ntc oran | lnu.ltc P@10 | lnu.ltc nDCG@10 | lnu.ltc MAP | lnu.ltc oran |
+|---|---|---|---|---|---|---|---|---|
+| 0,0 | 0,201 | 0,335 | 0,268 | 2,41 | 0,206 | 0,345 | 0,273 | 2,87 |
+| 0,1 | 0,207 | 0,342 | 0,272 | 1,99 | 0,213 | 0,356 | 0,283 | 2,31 |
+| 0,2 | 0,212 | 0,349 | 0,278 | 1,61 | 0,221 | 0,365 | 0,290 | 1,95 |
+| 0,3 | 0,219 | 0,355 | 0,280 | 1,37 | 0,224 | 0,371 | 0,297 | 1,69 |
+| 0,4 | 0,222 | 0,359 | 0,282 | 1,24 | 0,228 | 0,376 | 0,299 | 1,38 |
+| 0,5 | 0,222 | 0,359 | 0,284 | 1,16 | 0,230 | 0,382 | 0,305 | 1,24 |
+| 0,6 | 0,219 | 0,359 | 0,287 | 1,19 | 0,229 | 0,383 | 0,307 | 1,15 |
+| 0,7 | 0,219 | 0,360 | 0,287 | 1,29 | 0,234 | 0,387 | 0,309 | 1,22 |
+| 0,8 | 0,222 | 0,359 | 0,282 | 1,41 | 0,231 | 0,382 | 0,306 | 1,43 |
+| 0,9 | 0,219 | 0,355 | 0,279 | 1,65 | 0,232 | 0,384 | 0,307 | 1,60 |
+| 1,0 | 0,213 | 0,344 | 0,272 | 1,88 | 0,233 | 0,380 | 0,301 | 1,71 |
+
+**Çapraz doğrulama:** Sorgular sabit seed (42) ile karıştırılıp 5 kata bölündü. Her katta slope, kalan 4 katın (eğitim) MAP'ine göre seçildi (eşitlikte küçük slope) ve yalnızca o katın test sorgularına uygulandı. Aşağıdaki karşılaştırmada her sorgunun değeri, o sorguyu içermeyen katlarda seçilen slope ile elde edildi.
+
+| Kat | Test sorgu | ltu.ntc seçilen slope | ltu.ntc eğitim MAP | ltu.ntc test MAP | lnu.ltc seçilen slope | lnu.ltc eğitim MAP | lnu.ltc test MAP |
+|---|---|---|---|---|---|---|---|
+| 1 | 45 | 0,6 | 0,278 | 0,323 | 0,7 | 0,302 | 0,337 |
+| 2 | 45 | 0,6 | 0,289 | 0,281 | 0,7 | 0,309 | 0,310 |
+| 3 | 45 | 0,6 | 0,287 | 0,289 | 0,7 | 0,307 | 0,318 |
+| 4 | 45 | 0,7 | 0,294 | 0,260 | 0,7 | 0,315 | 0,286 |
+| 5 | 45 | 0,7 | 0,290 | 0,275 | 0,7 | 0,313 | 0,294 |
+
+**Çapraz doğrulanmış pivoted şemaların karşılaştırması** (sorgu bazında eşleştirilmiş t-testi ve Wilcoxon; Holm düzeltmesi bu tablodaki karşılaştırmalar üzerinde, t-testi ve Wilcoxon için ayrı ayrı uygulandı; "Anlamlı" sütunu iki testin Holm düzeltmeli p'sinin de 0,05'in altında olmasını ifade eder):
+
+| A | B | Metrik | A ort. | B ort. | Fark | A iyi / B iyi / eşit | t p (ham) | t p (Holm) | Wilcoxon p (ham) | Wilcoxon p (Holm) | Anlamlı (Holm) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| ltu.ntc (CV) | ltc.ntc | P@10 | 0,219 | 0,213 | +0,0058 | 37 / 23 / 165 | 0,118 | 0,589 | 0,431 | 1 | hayır |
+| ltu.ntc (CV) | ltc.ntc | nDCG@10 | 0,359 | 0,344 | +0,0152 | 97 / 62 / 66 | 0,00861 | 0,0689 | 0,00789 | 0,0631 | hayır |
+| ltu.ntc (CV) | ltc.ntc | AP | 0,286 | 0,272 | +0,0135 | 130 / 83 / 12 | 0,00262 | 0,0236 | 0,00101 | 0,0091 | evet |
+| ltu.ntc (CV) | ntc.ntc | P@10 | 0,219 | 0,232 | -0,0133 | 40 / 57 / 128 | 0,0309 | 0,217 | 0,0135 | 0,0943 | hayır |
+| ltu.ntc (CV) | ntc.ntc | nDCG@10 | 0,359 | 0,369 | -0,0099 | 80 / 97 / 48 | 0,245 | 0,959 | 0,179 | 0,715 | hayır |
+| ltu.ntc (CV) | ntc.ntc | AP | 0,286 | 0,291 | -0,0053 | 101 / 112 / 12 | 0,379 | 0,959 | 0,363 | 1 | hayır |
+| lnu.ltc (CV) | lnc.ltc | P@10 | 0,234 | 0,233 | +0,0009 | 26 / 24 / 175 | 0,79 | 0,959 | 0,603 | 1 | hayır |
+| lnu.ltc (CV) | lnc.ltc | nDCG@10 | 0,387 | 0,380 | +0,0068 | 90 / 71 / 64 | 0,24 | 0,959 | 0,142 | 0,71 | hayır |
+| lnu.ltc (CV) | lnc.ltc | AP | 0,309 | 0,301 | +0,0084 | 117 / 97 / 11 | 0,0889 | 0,533 | 0,0376 | 0,226 | hayır |

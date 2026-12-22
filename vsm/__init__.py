@@ -9,7 +9,7 @@ Modüller:
     weighting      : SMART ağırlıklandırma şemaları (ltc.ntc, lnc.ltc, ...)
     index          : ters indeks + seyrek TF-IDF matrisi
     search         : sorgu vektörü, skor hesabı, top-K
-    evaluation     : P@k, R@k, MAP, R-Prec, nDCG@k, 11 noktalı P-R
+    evaluation     : P@k, R@k, MAP, R-Prec, nDCG@k, MRR@k, S@k, 11 noktalı P-R, Holm düzeltmesi
 """
 
 from .data_loader import load_documents, load_qrels, load_queries
@@ -27,7 +27,7 @@ __all__ = [
 
 def build_engine(scheme: str = "ltc.ntc", remove_stopwords: bool = True, stem: bool = True,
                  slope: float = DEFAULT_SLOPE):
-    """Kısayol: veriyi yükle, indeksi kur, arayıcıyı döndür."""
+    """Kısayol: veriyi yükler, indeksi kurar; (docs, index, searcher) döndürür."""
     docs = load_documents()
     pre = Preprocessor(remove_stopwords=remove_stopwords, stem=stem)
     index = InvertedIndex(pre).build({d: doc.full_text for d, doc in docs.items()})

@@ -5,12 +5,15 @@ Tüm deneyleri çalıştırır, tabloları results/ klasörüne (CSV), grafikler
 
 Deneyler:
     D0 - ANA DENEY: ltc.ntc vs basit tf·idf (ntn.ntn), ilk 10 sonuç kalitesi + anlamlılık testi
-    D1 - SMART şemaları karşılaştırması (P@5, P@10, R@10, MAP, R-Prec, nDCG@10, gecikme)
+    D1 - SMART şemaları karşılaştırması (P@5, P@10, R@10, MAP, R-Prec, nDCG@10, MRR@10, S@10, gecikme)
     D2 - L2 (cosine) normalizasyonunun etkisi + doküman uzunluğu adaleti analizi
     D3 - Ön işleme ablasyonu (stop-word / stemming açık-kapalı)
     D4 - 11 noktalı interpole Precision-Recall eğrileri
-    D5 - İstatistiksel anlamlılık (sorgu bazında AP, Paired t-test ve Wilcoxon)
+    D5 - İstatistiksel anlamlılık (sorgu bazında AP, Paired t-test ve Wilcoxon, Holm düzeltmeli)
     D6 - Örnek sorgu: basit tf·idf ile ltc.ntc'nin ilk 10 sonucu
+    D7 - Log tf ve L2 normalizasyonunun etkisini ayırma (2x2: ntn.ntc, ltn.ntc, ntc.ntc, ltc.ntc)
+    D8 - Pivoted normalizasyon (ltu.ntc, lnu.ltc): slope taraması, 5 katlı çapraz doğrulama ile slope
+         seçimi ve seçilen slope'un ltc.ntc, ntc.ntc, lnc.ltc ile karşılaştırılması (Holm düzeltmeli)
 """
 
 from __future__ import annotations
@@ -32,6 +35,7 @@ import pandas as pd
 from scipy import stats
 
 from vsm import InvertedIndex, Preprocessor, VSMSearcher, evaluate_run, load_documents, load_qrels, load_queries
+from vsm.evaluation import holm_adjust
 
 RESULTS = ROOT / "results"
 FIGURES = ROOT / "figures"
@@ -54,7 +58,17 @@ SCHEMES = {
 BASELINE = "ntn.ntn"   # "basit tf·idf"
 MAIN = "ltc.ntc"       # proje kataloğunda adı geçen şema
 
-# --- Grafik stili (light tema, sabit sıralı kategorik palet) ---
+D7_SCHEMES = {"ntn.ntc": ("ham", "yok"), "ltn.ntc": ("log", "yok"),
+              "ntc.ntc": ("ham", "L2"), "ltc.ntc": ("log", "L2")}
+D78_METRICS = ["P@10", "nDCG@10", "MAP"]
+PIVOT_SCHEMES = ["ltu.ntc", "lnu.ltc"]
+PIVOT_SLOPES = [round(i / 10, 1) for i in range(11)]
+PIVOT_COMPARISONS = [("ltu.ntc", "ltc.ntc"), ("ltu.ntc", "ntc.ntc"), ("lnu.ltc", "lnc.ltc")]
+PER_QUERY = {"P@10": "per_query_p", "nDCG@10": "per_query_ndcg", "AP": "per_query_ap"}
+CV_FOLDS = 5
+CV_SEED = 42
+
+# Grafik stili: tüm şekillerde aynı sırayla kullanılan kategorik palet
 C = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17"]
 TEXT, TEXT2, GRID = "#191919", "#666666", "#e6e6e6"
 plt.rcParams.update({
@@ -74,9 +88,9 @@ def build(remove_stopwords=True, stem=True):
     return docs, idx, (time.perf_counter() - t0) * 1000
 
 
-def run_scheme(searcher: VSMSearcher, scheme: str, queries: dict[int, str]):
+def run_scheme(searcher: VSMSearcher, scheme: str, queries: dict[int, str], slope: float | None = None):
     t0 = time.perf_counter()
-    searcher.set_scheme(scheme)
+    searcher.set_scheme(scheme, slope)
     matrix_ms = (time.perf_counter() - t0) * 1000
     run, times = {}, []
     for qid, q in queries.items():
@@ -95,6 +109,127 @@ def metric_row(name, ev, extra=None):
     return row
 
 
+def fmt_p(p: float) -> float:
+    return float(f"{p:.3g}")
+
+
+def paired_p(a: np.ndarray, b: np.ndarray) -> tuple[float, float]:
+    """Eşleştirilmiş t-testi ve Wilcoxon p değerleri; iki dizi birebir aynıysa test tanımsızdır (NaN)."""
+    if np.array_equal(a, b):
+        return float("nan"), float("nan")
+    return float(stats.ttest_rel(a, b).pvalue), float(stats.wilcoxon(a, b).pvalue)
+
+
+def d7_logtf_l2(searcher, queries, qrels, evals):
+    rows = []
+    for s, (tf, norm) in D7_SCHEMES.items():
+        ev = evals[s] if s in evals else evaluate_run(run_scheme(searcher, s, queries)[0], qrels)
+        rows.append({"sema": s, "tf": tf, "dokuman_L2": norm, **{m: round(ev[m], 4) for m in D78_METRICS}})
+    d7 = pd.DataFrame(rows)
+    d7.to_csv(RESULTS / "d7_logtf_l2.csv", index=False)
+
+    fig, axes = plt.subplots(1, 3, figsize=(10, 3.8))
+    x = np.arange(2)
+    for ax, m in zip(axes, D78_METRICS):
+        for i, (norm, col) in enumerate([("yok", C[1]), ("L2", C[0])]):
+            vals = [d7[(d7["tf"] == tf) & (d7["dokuman_L2"] == norm)][m].iloc[0] for tf in ["ham", "log"]]
+            ax.bar(x + (i - 0.5) * 0.36, vals, width=0.34, color=col, label=f"Doküman L2: {norm}")
+            for xi, v in zip(x, vals):
+                ax.text(xi + (i - 0.5) * 0.36, v + 0.004, f"{v:.3f}", ha="center", fontsize=8, color=TEXT2)
+        ax.set_xticks(x, ["ham tf", "log tf"])
+        ax.set_ylim(0, d7[m].max() * 1.25)
+        ax.set_title(m, loc="left", fontsize=10.5)
+        ax.grid(axis="x", visible=False)
+    axes[0].set_ylabel("Skor (yüksek daha iyi)")
+    axes[0].legend(loc="upper left", fontsize=8.5, ncols=2)
+    fig.suptitle("D7 - Log tf ve doküman L2 normalizasyonunun ayrı etkisi (sorgu: ntc, 225 sorgu)",
+                 x=0.01, ha="left", fontsize=12, fontweight="bold", color=TEXT)
+    fig.tight_layout()
+    fig.savefig(FIGURES / "d7_logtf_l2.png")
+    plt.close(fig)
+    return d7
+
+
+def d8_pivoted(searcher, queries, qrels, evals, group_recall10):
+    per_slope, rows = {}, []
+    for s in PIVOT_SCHEMES:
+        for slope in PIVOT_SLOPES:
+            run, _, _ = run_scheme(searcher, s, queries, slope)
+            ev = evaluate_run(run, qrels)
+            per_slope[s, slope] = ev
+            gr = group_recall10(run)
+            rows.append({"sema": s, "slope": slope, **{m: round(ev[m], 4) for m in D78_METRICS},
+                         "grup_recall@10_min": round(float(gr.min()), 4),
+                         "grup_recall@10_max": round(float(gr.max()), 4),
+                         "recall@10_orani_max/min": round(float(gr.max() / gr.min()), 2)})
+    sweep = pd.DataFrame(rows)
+    sweep.to_csv(RESULTS / "d8_pivoted_slope.csv", index=False)
+
+    # Slope, test katındaki sorgular görülmeden yalnızca eğitim katlarının MAP'ine göre seçilir;
+    # her sorgunun raporlanan değeri, o sorguyu içermeyen katlarda seçilmiş slope ile elde edilir.
+    qids = sorted(evals[MAIN]["per_query_ap"])
+    perm = np.random.default_rng(CV_SEED).permutation(qids)
+    folds = [sorted(int(q) for q in f) for f in np.array_split(perm, CV_FOLDS)]
+    cv = {s: {m: {} for m in PER_QUERY} for s in PIVOT_SCHEMES}
+    cv_rows = []
+    for s in PIVOT_SCHEMES:
+        for k, test in enumerate(folds, start=1):
+            test_set = set(test)
+            train = [q for q in qids if q not in test_set]
+            train_map = [np.mean([per_slope[s, sl]["per_query_ap"][q] for q in train]) for sl in PIVOT_SLOPES]
+            # Eğitim MAP'i eşitse argmax ilk (en küçük) slope'u seçer
+            best = PIVOT_SLOPES[int(np.argmax(train_map))]
+            ev = per_slope[s, best]
+            for m, key in PER_QUERY.items():
+                cv[s][m].update({q: ev[key][q] for q in test})
+            cv_rows.append({"kat": k, "sema": s, "egitim_sorgu": len(train), "test_sorgu": len(test),
+                            "secilen_slope": best, "egitim_MAP": round(float(max(train_map)), 4),
+                            "test_MAP": round(float(np.mean([ev["per_query_ap"][q] for q in test])), 4)})
+    cv_tab = pd.DataFrame(cv_rows)
+    cv_tab.to_csv(RESULTS / "d8_cv_secilen_slope.csv", index=False)
+
+    rows, t_raw, w_raw = [], [], []
+    for a, b in PIVOT_COMPARISONS:
+        for m, key in PER_QUERY.items():
+            x1 = np.array([cv[a][m][q] for q in qids])
+            x2 = np.array([evals[b][key][q] for q in qids])
+            t_p, w_p = paired_p(x1, x2)
+            t_raw.append(t_p)
+            w_raw.append(w_p)
+            rows.append({"A": f"{a} (CV)", "B": b, "metrik": m, "ort_A": round(x1.mean(), 4),
+                         "ort_B": round(x2.mean(), 4), "fark": round(x1.mean() - x2.mean(), 4),
+                         "A_daha_iyi_sorgu": int((x1 > x2).sum()), "B_daha_iyi_sorgu": int((x1 < x2).sum()),
+                         "esit": int((x1 == x2).sum())})
+    # Holm ailesi: D8'deki 9 karşılaştırma (3 çift x 3 metrik); t-testi ve Wilcoxon aynı hipotezin
+    # iki alternatif testi olduğundan her biri kendi 9'luk ailesinde ayrı düzeltilir.
+    t_holm, w_holm = holm_adjust(t_raw), holm_adjust(w_raw)
+    for row, tp, th, wp, wh in zip(rows, t_raw, t_holm, w_raw, w_holm):
+        row.update({"t_test_p": fmt_p(tp), "t_test_p_holm": fmt_p(th), "wilcoxon_p": fmt_p(wp),
+                    "wilcoxon_p_holm": fmt_p(wh),
+                    "anlamli_holm_(p<0.05)": "evet" if th < 0.05 and wh < 0.05 else "hayır"})
+    comp = pd.DataFrame(rows)
+    comp.to_csv(RESULTS / "d8_cv_anlamlilik.csv", index=False)
+
+    fig, axes = plt.subplots(2, 2, figsize=(9, 6.6), sharex=True)
+    panels = [(m, m) for m in D78_METRICS] + [("recall@10_orani_max/min", "Grup Recall@10 oranı (en yüksek / en düşük)")]
+    for ax, (col, title) in zip(axes.ravel(), panels):
+        for i, s in enumerate(PIVOT_SCHEMES):
+            sub = sweep[sweep["sema"] == s]
+            ax.plot(sub["slope"], sub[col], color=C[i], lw=2, marker="o", ms=4, label=s)
+        ax.set_title(title, loc="left", fontsize=10.5)
+    axes[1, 1].axhline(1.0, color=TEXT2, lw=0.8, ls="--")
+    for ax in axes[1]:
+        ax.set_xlabel("slope (0 = normalizasyonsuz sıralama, 1 = cosine)")
+        ax.set_xticks(PIVOT_SLOPES)
+    axes[0, 0].legend(loc="lower right")
+    fig.suptitle("D8 - Pivoted normalizasyon: slope taraması (225 sorgu)",
+                 x=0.01, ha="left", fontsize=12, fontweight="bold", color=TEXT)
+    fig.tight_layout()
+    fig.savefig(FIGURES / "d8_pivoted_slope.png")
+    plt.close(fig)
+    return sweep, cv_tab, comp
+
+
 def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # Windows konsolu için
@@ -103,7 +238,7 @@ def main():
     searcher = VSMSearcher(idx, MAIN)
     summary = {"indeks": idx.stats(), "indeks_kurma_ms": round(build_ms, 1)}
 
-    # ---------------- D1: şema karşılaştırması ----------------
+    # D1: şema karşılaştırması
     runs, rows, evals = {}, [], {}
     for scheme, desc in SCHEMES.items():
         run, q_ms, m_ms = run_scheme(searcher, scheme, queries)
@@ -117,7 +252,6 @@ def main():
     summary["seyreklik_orani"] = round(searcher.tfidf.sparsity(), 4)
     summary["matris_boyutu"] = list(searcher.tfidf.matrix.shape)
 
-    # Grafik: şemalara göre P@10, MAP, nDCG@10 (gruplu çubuk)
     order = d1.sort_values("MAP")["sema"].tolist()
     d1i = d1.set_index("sema").loc[order]
     metrics = ["P@10", "MAP", "nDCG@10"]
@@ -141,7 +275,7 @@ def main():
     fig.savefig(FIGURES / "d1_sema_karsilastirma.png")
     plt.close(fig)
 
-    # ---------------- D0: ANA DENEY - ltc.ntc vs basit tf·idf, ilk 10 sonuç kalitesi ----------------
+    # D0: ANA DENEY - ltc.ntc vs basit tf·idf, ilk 10 sonuç kalitesi
     # Proje kataloğundaki deney: "SMART ltc.ntc şeması ile basit tf·idf şemasını ilk 10 sonuç kalitesi
     # açısından karşılaştırmak". Basit tf·idf = ntn.ntn (ham tf × idf, log yok, normalizasyon yok).
     # Bağlam için aynı tabloya ntc.ntc (basit tf·idf + cosine) de eklenir.
@@ -184,7 +318,7 @@ def main():
     fig.savefig(FIGURES / "d0_ana_deney_ilk10.png")
     plt.close(fig)
 
-    # ---------------- D2: normalizasyon etkisi ----------------
+    # D2: normalizasyon etkisi
     pairs = [("nnn.nnn", "nnc.nnc"), ("ntn.ntn", "ntc.ntc"), ("ltn.ltn", "ltc.ltc")]
     d2 = []
     for no_norm, norm in pairs:
@@ -223,18 +357,21 @@ def main():
     rel_pairs = [(q, d) for q in qrels for d in qrels[q]]
     d2c = {"uzunluk_grubu": labels,
            "ilgili_cift_sayisi": [sum(1 for _, d in rel_pairs if bucket[d] == b) for b in range(5)]}
-    for s in ["ntn.ntn", "ntc.ntc", "ltc.ntc", "lnc.ltc"]:
-        top10 = {q: set(runs[s][q][:10]) for q in qrels}
+
+    def group_recall10(run):
+        top10 = {q: set(run[q][:10]) for q in qrels}
         found = np.zeros(5)
         total = np.zeros(5)
         for q, d in rel_pairs:
             total[bucket[d]] += 1
             found[bucket[d]] += d in top10[q]
-        d2c[f"recall@10_{s}"] = np.round(found / total, 4)
+        return found / total
+
+    for s in ["ntn.ntn", "ntc.ntc", "ltc.ntc", "lnc.ltc"]:
+        d2c[f"recall@10_{s}"] = np.round(group_recall10(runs[s]), 4)
     d2c = pd.DataFrame(d2c)
     d2c.to_csv(RESULTS / "d2_grup_recall.csv", index=False)
 
-    # İlk 10'daki dokümanların ortalama uzunluğu (koleksiyon ortalaması ve ilgili dokümanların ortalamasıyla)
     avg_len = {"koleksiyon_ortalamasi": round(float(lens.mean()), 1),
                "ilgili_dokumanlarin_ortalamasi": round(float(np.mean([idx.doc_len[d] for _, d in rel_pairs])), 1)}
     for s in SCHEMES:
@@ -259,7 +396,7 @@ def main():
     fig.savefig(FIGURES / "d2_uzunluk_adaleti.png")
     plt.close(fig)
 
-    # ---------------- D3: ön işleme ablasyonu ----------------
+    # D3: ön işleme ablasyonu
     d3 = []
     for sw, st in [(False, False), (True, False), (False, True), (True, True)]:
         _, idx3, _ = build(sw, st)
@@ -294,7 +431,7 @@ def main():
     fig.savefig(FIGURES / "d3_on_isleme.png")
     plt.close(fig)
 
-    # ---------------- D4: P-R eğrileri ----------------
+    # D4: P-R eğrileri
     pr_schemes = ["nnn.nnn", "ntn.ntn", "ntc.ntc", "ltc.ntc", "lnc.ltc"]
     pr_tab = {"recall": np.round(np.linspace(0, 1, 11), 1)}
     fig, ax = plt.subplots(figsize=(7.5, 5))
@@ -312,14 +449,16 @@ def main():
     plt.close(fig)
     pd.DataFrame(pr_tab).to_csv(RESULTS / "d4_precision_recall.csv", index=False)
 
-    # ---------------- D5: istatistiksel anlamlılık ----------------
-    d5 = []
-    for a, b in [(MAIN, BASELINE), (MAIN, "ntc.ntc"), (MAIN, "lnc.ltc"), ("ntc.ntc", BASELINE)]:
+    # D5: istatistiksel anlamlılık
+    d5, t_raw, w_raw = [], [], []
+    for a, b in [(MAIN, BASELINE), (MAIN, "ntc.ntc"), (MAIN, "lnc.ltc"), ("ntc.ntc", BASELINE), ("lnc.ltc", "ntc.ntc")]:
         qids = sorted(evals[a]["per_query_ap"])
         x1 = np.array([evals[a]["per_query_ap"][q] for q in qids])
         x2 = np.array([evals[b]["per_query_ap"][q] for q in qids])
         t = stats.ttest_rel(x1, x2)
         wil = stats.wilcoxon(x1, x2)
+        t_raw.append(float(t.pvalue))
+        w_raw.append(float(wil.pvalue))
         d5.append({"A": a, "B": b, "MAP_A": round(x1.mean(), 4), "MAP_B": round(x2.mean(), 4),
                    "fark": round(x1.mean() - x2.mean(), 4),
                    "A_daha_iyi_sorgu": int((x1 > x2).sum()), "B_daha_iyi_sorgu": int((x1 < x2).sum()),
@@ -327,9 +466,17 @@ def main():
                    "t_istatistigi": round(float(t.statistic), 3), "t_test_p": float(f"{t.pvalue:.3g}"),
                    "wilcoxon_p": float(f"{wil.pvalue:.3g}"),
                    "anlamli_(p<0.05)": "evet" if t.pvalue < 0.05 and wil.pvalue < 0.05 else "hayır"})
-    pd.DataFrame(d5).to_csv(RESULTS / "d5_anlamlilik.csv", index=False)
+    # Holm ailesi: D5'teki 5 AP karşılaştırması; t-testi ve Wilcoxon kendi ailelerinde ayrı düzeltilir.
+    t_holm, w_holm = holm_adjust(t_raw), holm_adjust(w_raw)
+    for row, th, wh in zip(d5, t_holm, w_holm):
+        row["t_test_p_holm"] = fmt_p(th)
+        row["wilcoxon_p_holm"] = fmt_p(wh)
+        row["anlamli_holm_(p<0.05)"] = "evet" if th < 0.05 and wh < 0.05 else "hayır"
+    d5 = pd.DataFrame(d5)[["A", "B", "MAP_A", "MAP_B", "fark", "A_daha_iyi_sorgu", "B_daha_iyi_sorgu", "esit",
+                           "t_istatistigi", "t_test_p", "t_test_p_holm", "wilcoxon_p", "wilcoxon_p_holm",
+                           "anlamli_(p<0.05)", "anlamli_holm_(p<0.05)"]]
+    d5.to_csv(RESULTS / "d5_anlamlilik.csv", index=False)
 
-    # Sorgu bazında AP farkı (MAIN - BASELINE), sıralı
     qids = sorted(evals[MAIN]["per_query_ap"])
     diff = np.sort(np.array([evals[MAIN]["per_query_ap"][q] - evals[BASELINE]["per_query_ap"][q] for q in qids]))[::-1]
     fig, ax = plt.subplots(figsize=(8, 4))
@@ -344,7 +491,7 @@ def main():
     fig.savefig(FIGURES / "d5_sorgu_bazinda_fark.png")
     plt.close(fig)
 
-    # ---------------- D6: örnek sorgu ----------------
+    # D6: örnek sorgu
     ex_q = 1
     d6 = []
     for s in [BASELINE, MAIN]:
@@ -353,6 +500,10 @@ def main():
                        "uzunluk": idx.doc_len[did], "baslik": docs[did].title[:70]})
     pd.DataFrame(d6).to_csv(RESULTS / "d6_ornek_sorgu.csv", index=False)
     summary["ornek_sorgu"] = {"id": ex_q, "metin": queries[ex_q], "ilgili_sayisi": len(qrels[ex_q])}
+
+    d7 = d7_logtf_l2(searcher, queries, qrels, evals)
+    d8_sweep, d8_cv, d8_comp = d8_pivoted(searcher, queries, qrels, evals, group_recall10)
+    searcher.set_scheme(MAIN)
 
     summary["en_iyi_sema_MAP"] = d1.sort_values("MAP", ascending=False).iloc[0]["sema"]
     (RESULTS / "ozet.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
@@ -368,8 +519,14 @@ def main():
     print(d2c.to_string(index=False))
     print(json.dumps(avg_len, indent=1))
     print(d3.to_string(index=False))
-    print(pd.DataFrame(d5).to_string(index=False))
+    print(d5.to_string(index=False))
     print(pd.DataFrame(d6).to_string(index=False))
+    print("=== D7 ===")
+    print(d7.to_string(index=False))
+    print("=== D8 ===")
+    print(d8_sweep.to_string(index=False))
+    print(d8_cv.to_string(index=False))
+    print(d8_comp.to_string(index=False))
     print(json.dumps(summary, indent=1, ensure_ascii=False, default=str))
 
 

@@ -18,7 +18,7 @@ import re
 
 from nltk.stem import PorterStemmer
 
-# Standart İngilizce stop-word listesi (SMART / NLTK listelerinin ortak çekirdeği).
+# Genel İngilizce stop-word listesi (137 kelime).
 # NLTK'nin stopwords korpusu ayrıca indirme gerektirdiği için liste burada sabit tutuldu.
 STOP_WORDS = frozenset("""
 a about above after again against all am an and any are as at be because been before
@@ -50,14 +50,14 @@ class Preprocessor:
         return self._cache[token]
 
     def __call__(self, text: str) -> list[str]:
-        tokens = TOKEN_PATTERN.findall(text.lower())          # 1 + 2: case-folding, tokenization
+        tokens = TOKEN_PATTERN.findall(text.lower())
         out = []
         for tok in tokens:
-            if len(tok) < self.min_len:                         # tek harfli gürültüyü at
+            if len(tok) < self.min_len:  # kısa token gürültüsünü at
                 continue
-            if self.remove_stopwords and tok in STOP_WORDS:     # 3: stop-word
+            if self.remove_stopwords and tok in STOP_WORDS:
                 continue
-            out.append(self._stem(tok) if self.stem else tok)   # 4: stemming
+            out.append(self._stem(tok) if self.stem else tok)
         return out
 
     def describe(self) -> str:

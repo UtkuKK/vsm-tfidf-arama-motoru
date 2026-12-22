@@ -1,0 +1,5 @@
+sema,tf,dokuman_L2,P@10,nDCG@10,MAP
+ntn.ntc,ham,yok,0.1902,0.3093,0.2434
+ltn.ntc,log,yok,0.2013,0.3351,0.2679
+ntc.ntc,ham,L2,0.2324,0.3689,0.2909
+ltc.ntc,log,L2,0.2133,0.3437,0.2721

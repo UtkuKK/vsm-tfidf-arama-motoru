@@ -31,7 +31,6 @@ def test_problem3_ders_ornegi():
     idx = InvertedIndex(SimpleTurkish()).build(docs)
     s = VSMSearcher(idx, "ntc.ntc")
 
-    # idf değerleri
     assert math.isclose(df_weight(idx.df["bilimsel"], 2, "t"), math.log10(2))
     assert df_weight(idx.df["veri"], 2, "t") == 0.0          # her iki dokümanda var -> idf = 0
 
@@ -40,7 +39,6 @@ def test_problem3_ders_ornegi():
     w = {s.tfidf.terms[c]: v for c, v in zip(row.indices, row.data)}
     assert round(w["bilimsel"], 3) == 0.894 and round(w["analiz"], 3) == 0.447
 
-    # Kosinüs benzerliği sim(A, B) = 0
     sim = (s.tfidf.matrix.getrow(0) @ s.tfidf.matrix.getrow(1).T).toarray()[0, 0]
     assert sim == 0.0
 
@@ -109,7 +107,7 @@ def _independent_scores(idx, query_terms, doc_code, query_code):
 
 
 def test_ltc_ntc_and_nnc_atc_match_textbook_formulas():
-    """Kodlama görevi 3: ltc.ntc ve nnc.atc şemalarının sonuçları bağımsız hesapla birebir aynı olmalı."""
+    """Kodlama görevi 3: SMART şemalarının sonuçları bağımsız hesapla birebir aynı olmalı."""
     from vsm import build_engine, load_queries
     _, idx, s = build_engine("ltc.ntc")
     queries = load_queries()
@@ -247,6 +245,16 @@ def test_metrics():
     from vsm.evaluation import reciprocal_rank, success_at_k
     assert reciprocal_rank([5, 7, 1], {1}) == 1 / 3
     assert success_at_k([5, 7, 1], {1}, 2) == 0.0 and success_at_k([5, 7, 1], {1}, 3) == 1.0
+
+
+def test_holm_adjust():
+    from vsm.evaluation import holm_adjust
+    # sıralı: 0.005*4=0.02, 0.01*3=0.03, 0.03*2=0.06, 0.04*1=0.04 -> monotonluk için 0.06
+    adj = holm_adjust([0.01, 0.04, 0.03, 0.005])
+    assert all(math.isclose(a, b) for a, b in zip(adj, [0.03, 0.06, 0.06, 0.02]))
+    adj = holm_adjust([0.02, float("nan"), 0.6])
+    assert math.isclose(adj[0], 0.04) and math.isnan(adj[1]) and math.isclose(adj[2], 0.6)
+    assert holm_adjust([0.5, 0.9]) == [1.0, 1.0]
 
 
 if __name__ == "__main__":

@@ -44,7 +44,6 @@ def _tag(block: str, tag: str) -> str:
 
 
 def load_documents(data_dir: Path = DEFAULT_DATA_DIR) -> dict[int, Document]:
-    """Dokümanları {doc_id: Document} sözlüğü olarak döndürür."""
     raw = (Path(data_dir) / "cran.all.1400.xml").read_text(encoding="utf-8", errors="replace")
     docs: dict[int, Document] = {}
     for block in re.findall(r"<doc>(.*?)</doc>", raw, flags=re.S):

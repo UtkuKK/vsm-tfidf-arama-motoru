@@ -88,6 +88,20 @@ def success_at_k(ranked: list[int], relevant: set[int], k: int) -> float:
     return 1.0 if any(d in relevant for d in ranked[:k]) else 0.0
 
 
+def holm_adjust(pvalues: list[float]) -> list[float]:
+    """Holm-Bonferroni düzeltmesi: düzeltilmiş p değerlerini girişle aynı sırada döndürür."""
+    p = np.asarray(pvalues, dtype=float)
+    adjusted = np.full(len(p), np.nan)
+    # NaN (test yapılamayan, iki tarafı birebir aynı karşılaştırma) aileye sayılmaz, m'yi büyütmez
+    valid = np.flatnonzero(~np.isnan(p))
+    m = len(valid)
+    running = 0.0
+    for rank, i in enumerate(valid[np.argsort(p[valid])]):
+        running = max(running, min(1.0, (m - rank) * p[i]))
+        adjusted[i] = running
+    return adjusted.tolist()
+
+
 def evaluate_run(run: dict[int, list[int]], qrels: dict[int, set[int]], k: int = 10) -> dict:
     """
     run   : {sorgu_id: [sıralı doc_id listesi]}

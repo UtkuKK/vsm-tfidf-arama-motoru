@@ -21,6 +21,9 @@ Her üçlünün harfleri sırasıyla:
         u (pivoted)   : vektörü (1 - slope) * pivot + slope * |v(d)| değerine böl
                         (Singhal ve ark., 1996). |v(d)| L2 uzunluğu, pivot tüm
                         dokümanların L2 uzunluklarının ortalaması. Sadece doküman tarafında.
+                        Not: Manning Şekil 6.15'te "u" pivoted unique (benzersiz terim
+                        sayısı) demektir; bu projede "u", L2 uzunluğuna uygulanan pivoted
+                        normalizasyon için kullanılır.
 
 Örnek: "ltc.ntc" -> doküman: log tf * idf, cosine norm;  sorgu: ham tf * idf, cosine norm.
        "ltu.ntc" -> doküman: log tf * idf, pivoted norm; sorgu: ham tf * idf, cosine norm.

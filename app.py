@@ -80,14 +80,14 @@ def slope_input(schemes: list[str], key: str) -> float:
 
 
 def load_demo():
-    """Karşılaştırma sekmesinin örneği: Cranfield sorgu 67, ltc.ntc ile basit tf·idf (ntn.ntn) yan yana."""
+    """Karşılaştırma demosunun ayarları."""
     st.session_state["test_qid"] = 67
     st.session_state["sa"] = "ltc.ntc"
     st.session_state["sb"] = "ntn.ntn"
 
 
 def quality(scheme_code: str) -> dict:
-    """Seçili test sorgusu için ilk k kalitesi (sadece Cranfield sorgusu seçildiyse)."""
+    """Seçili test sorgusu için ilk k kalitesi."""
     searcher.set_scheme(scheme_code)
     ranked = [r.doc_id for r in searcher.search(query, 1000)]
     return {f"P@{k}": precision_at_k(ranked, relevant, k), f"nDCG@{k}": ndcg_at_k(ranked, relevant, k),

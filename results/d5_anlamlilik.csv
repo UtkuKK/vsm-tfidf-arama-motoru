@@ -1,5 +1,6 @@
-A,B,MAP_A,MAP_B,fark,A_daha_iyi_sorgu,B_daha_iyi_sorgu,esit,t_istatistigi,t_test_p,wilcoxon_p,anlamli_(p<0.05)
-ltc.ntc,ntn.ntn,0.2721,0.2434,0.0287,127,94,4,2.526,0.0122,0.0173,evet
-ltc.ntc,ntc.ntc,0.2721,0.2909,-0.0188,83,134,8,-2.985,0.00315,0.000663,evet
-ltc.ntc,lnc.ltc,0.2721,0.3007,-0.0286,69,147,9,-5.438,1.4e-07,4.67e-08,evet
-ntc.ntc,ntn.ntn,0.2909,0.2434,0.0475,146,74,5,4.705,4.45e-06,1.62e-07,evet
+A,B,MAP_A,MAP_B,fark,A_daha_iyi_sorgu,B_daha_iyi_sorgu,esit,t_istatistigi,t_test_p,t_test_p_holm,wilcoxon_p,wilcoxon_p_holm,anlamli_(p<0.05),anlamli_holm_(p<0.05)
+ltc.ntc,ntn.ntn,0.2721,0.2434,0.0287,127,94,4,2.527,0.0122,0.0244,0.0173,0.0346,evet,evet
+ltc.ntc,ntc.ntc,0.2721,0.2909,-0.0188,83,134,8,-2.985,0.00315,0.00946,0.000663,0.00199,evet,evet
+ltc.ntc,lnc.ltc,0.2721,0.3007,-0.0286,69,147,9,-5.438,1.4e-07,7.02e-07,4.67e-08,2.34e-07,evet,evet
+ntc.ntc,ntn.ntn,0.2909,0.2434,0.0475,146,74,5,4.706,4.43e-06,1.77e-05,1.59e-07,6.36e-07,evet,evet
+lnc.ltc,ntc.ntc,0.3007,0.2909,0.0098,113,102,10,1.479,0.141,0.141,0.304,0.304,hayır,hayır
