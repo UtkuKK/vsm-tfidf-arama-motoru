@@ -29,9 +29,20 @@ python -m pip install -r requirements.txt
 python -m streamlit run app.py
 ```
 
+Paket kurulumu birkaç dakika sürebilir; bu sırada terminalde yeni satır görünmeyebilir.
+
 Arayüz tarayıcıda açılır (açılmazsa `http://localhost:8501`).
 
 > **Not:** Arayüz `python app.py` ile açılmaz. Bu komut sadece "missing ScriptRunContext" uyarıları basıp kapanır. Streamlit uygulaması her zaman `python -m streamlit run app.py` ile başlatılır.
+
+## 1 dakikada deneyin
+
+1. **Şema karşılaştırma** sekmesinde **Örnek demo: Cranfield sorgu 67** butonuna basın. Aynı sorguda ltc.ntc ilk 10'da 6 ilgili doküman bulur (P@10 = 0,60), basit tf·idf (ntn.ntn) hiç bulamaz (0,00).
+2. **Arama** sekmesine geçin, **SMART şeması** kutusundan `ltu.ntc` seçin. Altında **Slope** kaydırıcısı çıkar.
+3. Slope'u 0 yapın: uzunluk düzeltmesi kalkar, uzun ve ilgisiz bir doküman ilk sıraya çıkar (P@10 = 0,10). 1 yapın: sonuç ltc.ntc ile aynı olur (P@10 = 0,60).
+4. **Deney sonuçları** sekmesinde 225 sorgunun tamamı üzerindeki tablolar ve grafikler vardır.
+
+✅ işareti, dokümanın Cranfield etiketlerine göre ilgili olduğunu gösterir. Kendi sorgunuzu yazacaksanız İngilizce yazın.
 
 ## Ekip ve modüller
 
