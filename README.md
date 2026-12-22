@@ -161,7 +161,7 @@ Komut satırı arayüzü, deneyler ve testler için aşağıdaki **Çalıştırm
 | Skor dökümüyle arama | `python cli.py "boundary layer" --explain` |
 | ltc.ntc ile basit tf·idf yan yana (Cranfield sorgusu 67) | `python cli.py --qid 67 --compare ntn.ntn` (arayüzde: Şema karşılaştırma → **Örnek demo**) |
 | Pivoted normalizasyonla arama | `python cli.py "wing flutter" --scheme ltu.ntc --slope 0.7` |
-| Tüm deneyler | `python experiments/run_experiments.py` (~10 sn) |
+| Tüm deneyler | `python experiments/run_experiments.py` (bilgisayara göre 10-30 sn) |
 | Testler | `python -m pytest -q` (veya `python tests/test_vsm.py`) |
 
 Geçersiz bir argümanda (`--qid` 1-225 dışında, tanınmayan `--scheme`/`--compare` kodu, 0-1 dışında `--slope`, 1'den küçük `--k`) `cli.py` kısa bir Türkçe hata mesajı basar ve 2 koduyla çıkar.
@@ -229,7 +229,7 @@ vsm-tfidf-arama-motoru/
 | MRR@10 | 0,454 | 0,467 | +%2,8 | – |
 | S@10 | 0,796 | 0,818 | +2,2 puan | – |
 
-L2 normalizasyonu olmadan uzun dokümanların ilgili olanları ilk 10'a 4,7 kat daha kolay giriyor (en uzun grupta Recall@10 0,43, en kısa grupta 0,09). ltc.ntc bu farkı 1,9 kata indiriyor ama yönünü çeviriyor; en adil dağılım ntc.ntc'de (1,2 kat). Tüm şemalar arasında en yüksek MAP lnc.ltc'de (0,301). Ayrıntılar proje raporunda.
+L2 normalizasyonu olmadan uzun dokümanların ilgili olanları ilk 10'a 4,7 kat daha kolay giriyor (en uzun grupta Recall@10 0,43, en kısa grupta 0,09). ltc.ntc bu farkı 1,9 kata indiriyor ama yönünü çeviriyor; en adil dağılım ntc.ntc'de (1,2 kat). Dokuz temel şema arasında en yüksek MAP lnc.ltc'de (0,301), ama üçüncü sıradaki ntc.ntc (0,291) ile farkı anlamlı değil (D5). Pivoted lnu.ltc (D8) MAP'i 0,309'a çıkarıyor, ancak lnc.ltc'den farkı da anlamlı değil. Ayrıntılar proje raporunda.
 
 ## D7 - Log tf ve L2 normalizasyonunun ayrı etkisi (225 sorgu)
 
@@ -258,7 +258,7 @@ Slope 0,0-1,0 arasında 0,1 adımla tarandı. Oran sütunu: D2'deki beş uzunluk
 | 0,5 | 0,222 | 0,359 | 0,284 | 1,16 | 0,230 | 0,382 | 0,305 | 1,24 |
 | 0,6 | 0,219 | 0,359 | 0,287 | 1,19 | 0,229 | 0,383 | 0,307 | 1,15 |
 | 0,7 | 0,219 | 0,360 | 0,287 | 1,29 | 0,234 | 0,387 | 0,309 | 1,22 |
-| 0,8 | 0,222 | 0,359 | 0,282 | 1,41 | 0,231 | 0,382 | 0,306 | 1,43 |
+| 0,8 | 0,222 | 0,359 | 0,282 | 1,41 | 0,231 | 0,382 | 0,307 | 1,43 |
 | 0,9 | 0,219 | 0,355 | 0,279 | 1,65 | 0,232 | 0,384 | 0,307 | 1,60 |
 | 1,0 | 0,213 | 0,344 | 0,272 | 1,88 | 0,233 | 0,380 | 0,301 | 1,71 |
 
