@@ -63,7 +63,7 @@ Arayüz tarayıcıda açılır (açılmazsa `http://localhost:8501`).
 
 Projede bilgi erişim alanının standart test koleksiyonu olan **Cranfield** kullanıldı: 1400 aerodinamik makale özeti, 225 sorgu ve her sorgu için uzmanlarca işaretlenmiş ilgili dokümanlar. Arama sonuçlarında görünen doküman başlıkları ve özetleri, Cranfield sorguları ve ilgililik etiketleri bu koleksiyonun orijinal İngilizce içeriğidir.
 
-Bu koleksiyonun seçilmesinin sebebi, ilgililik etiketlerinin hazır olmasıdır. ltc.ntc ile basit tf·idf'i P@10, nDCG@10 ve MAP gibi metriklerle nesnel olarak karşılaştırabilmek için her sorgunun doğru cevaplarının önceden bilinmesi gerekir; bu tür etiketlere sahip standart bir Türkçe koleksiyon bulunmamaktadır. Ayrıca Cranfield sonuçları literatürdeki çalışmalarla karşılaştırılabilir. Metin İngilizce olduğu için ön işlemede İngilizce için tasarlanmış Porter Stemmer kullanıldı; arayüz, kod açıklamaları, README ve rapor Türkçedir.
+Bu koleksiyonun seçilmesinin sebebi, ilgililik etiketlerinin hazır olmasıdır. ltc.ntc ile basit tf·idf'i P@10, nDCG@10 ve MAP gibi metriklerle nesnel olarak karşılaştırabilmek için her sorgunun doğru cevaplarının önceden bilinmesi gerekir; Cranfield bu etiketleri hazır sunan, küçük boyutlu ve serbestçe erişilebilen bir koleksiyondur. Ayrıca Cranfield sonuçları literatürdeki çalışmalarla karşılaştırılabilir. Metin İngilizce olduğu için ön işlemede İngilizce için tasarlanmış Porter Stemmer kullanıldı; arayüz, kod açıklamaları, README ve rapor Türkçedir.
 
 Arama kutusuna da İngilizce sorgu yazılmalıdır (ör. `heat transfer in boundary layer`).
 
@@ -86,9 +86,18 @@ Arama kutusuna da İngilizce sorgu yazılmalıdır (ör. `heat transfer in bound
 
 Doğruluk testi: `tests/test_vsm.py` ltc.ntc, nnc.atc ve ntn.ntn sonuçlarını, `weighting.py`'yi hiç kullanmayan bağımsız bir ders kitabı hesabıyla 5 gerçek sorguda birebir karşılaştırır. Ayrıca matris çarpımının açık nokta çarpımıyla aynı sonucu verdiğini ve çalışma sorularındaki Problem 3'ün elle çözümünü doğrular.
 
+## Ön Koşullar
+
+- **Python:** `3.10` veya üzeri (3.12 ile test edildi)
+- **Git:** Depoyu klonlamak için kurulu olmalıdır
+- **Ek sistem bağımlılıkları:** Yok
+- **Ortam değişkenleri:** Yok. API anahtarı kullanılmadığı için `.env` dosyası gerekmez.
+
+İnternet bağlantısı sadece projeyi indirmek ve paketleri kurmak için gerekir.
+
 ## Kurulum
 
-Proje **Python 3.10 veya üstü** gerektirir (Python 3.12 ile test edildi). İnternet bağlantısı sadece projeyi indirmek ve paketleri kurmak için gerekir; veri seti proje klasörünün içindedir. Adımları sırayla izleyin.
+Adımları sırayla izleyin. Python ve Git kuruluysa 2. adımdan başlayabilirsiniz.
 
 ### 1. Python'u kur
 
@@ -169,6 +178,10 @@ Arayüz tarayıcıda açılır (açılmazsa `http://localhost:8501`). Durdurmak 
 
 Komut satırı arayüzü, deneyler ve testler için aşağıdaki **Çalıştırma** tablosuna bakın.
 
+## Veri ve Model Hazırlığı
+
+Hazırlık adımı yoktur. Cranfield koleksiyonu `data/cranfield/` klasöründe repoyla birlikte gelir. Ayrı bir model dosyası kullanılmaz; indeks ve TF-IDF matrisi program her başladığında bu veriden otomatik kurulur.
+
 ## Çalıştırma
 
 | Ne | Komut |
@@ -181,6 +194,13 @@ Komut satırı arayüzü, deneyler ve testler için aşağıdaki **Çalıştırm
 | Pivoted normalizasyonla arama | `python cli.py "wing flutter" --scheme ltu.ntc --slope 0.7` |
 | Tüm deneyler | `python experiments/run_experiments.py` (bilgisayara göre 10-30 sn) |
 | Testler | `python -m pytest -q` (veya `python tests/test_vsm.py`) |
+
+**Beklenen çıktı:**
+
+- **Web arayüzü:** Tarayıcıda `http://localhost:8501` adresinde üç sekmeli arama ekranı açılır.
+- **Komut satırı:** Önce `İndeks hazır: 1400 doküman, 4671 terim.` satırı, ardından sıralı sonuçlar yazılır.
+- **Deneyler:** Tablolar `results/`, grafikler `figures/` klasörüne yazılır.
+- **Testler:** `17 passed` görünür.
 
 Geçersiz bir argümanda (`--qid` 1-225 dışında, tanınmayan `--scheme`/`--compare` kodu, 0-1 dışında `--slope`, 1'den küçük `--k`) `cli.py` kısa bir Türkçe hata mesajı basar ve 2 koduyla çıkar.
 
@@ -227,13 +247,16 @@ vsm-tfidf-arama-motoru/
 │   └── evaluation.py         # P@k, R@k, MRR, S@k, AP/MAP, R-Prec, nDCG@k, 11 noktalı P-R
 ├── experiments/run_experiments.py   # D0-D8 deneyleri
 ├── results/                  # deney tabloları (CSV/JSON)
-├── figures/                  # deney grafikleri (PNG)
+├── figures/                  # deney grafikleri ve arayüz görüntüleri (PNG)
 ├── tests/test_vsm.py         # birim + bağımsız doğrulama testleri
 ├── data/cranfield/           # 1400 doküman, 225 sorgu, ilgililik etiketleri
 ├── .streamlit/config.toml    # Streamlit ayarları (e-posta sorusu ve kullanım istatistiği kapalı)
 ├── app.py                    # Streamlit web arayüzü
 ├── cli.py                    # Komut satırı arayüzü
-└── requirements.txt          # Python paketleri
+├── requirements.txt          # Python paketleri
+├── Proje_Raporu.pdf          # Teknik proje raporu
+├── .gitignore                # repoya eklenmeyen dosyalar
+└── README.md
 ```
 
 ## Ana deney sonucu (225 sorgu, ilk 10 sonuç)
