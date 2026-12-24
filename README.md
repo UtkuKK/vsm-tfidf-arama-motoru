@@ -48,14 +48,16 @@ Arayüz tarayıcıda açılır (açılmazsa `http://localhost:8501`).
 
 **Kendi sorgunuzu denemek için** soldaki **Cranfield sorgusu** kutusundan **— serbest arama —** seçeneğini seçin, ardından sayfanın üstündeki **Sorgu** kutusuna yazın. Dokümanlar İngilizce olduğu için sorguyu da İngilizce yazın (ör. `heat transfer in boundary layer`). Serbest aramada ✅ ve P@10 gösterilmez, çünkü yazdığınız sorgunun doğru cevapları önceden etiketlenmemiştir.
 
+![Şema karşılaştırma sekmesi](figures/arayuz_karsilastirma.png)
+
 ## Ekip ve modüller
 
 | İş paketi | Dosyalar | Sorumlu |
 |---|---|---|
 | 1. Arama motoru | `vsm/data_loader.py`, `vsm/preprocessing.py`, `vsm/index.py`, `vsm/weighting.py`, `vsm/search.py`, `cli.py` | Utku Kutlu (ekip lideri) |
-| 2. Değerlendirme ve deneyler | `vsm/evaluation.py`, `experiments/run_experiments.py`, `tests/test_vsm.py` | Utku Kutlu (deney ve test kodu), Alper Muhammed Karhan (lnc.ltc - nnc.atc anlamlılık testi, sonuçların doğrulanması ve yorumu) |
+| 2. Değerlendirme ve deneyler | `vsm/evaluation.py`, `experiments/run_experiments.py`, `tests/test_vsm.py` | Alper Muhammed Karhan (deneylerin son sürümünün çalıştırılması, D5'teki lnc.ltc - nnc.atc testi, D7 anlamlılık testleri, D6 sorgu incelemesi, Recall ve R-Precision testleri, sonuçların doğrulanması ve yorumu), Utku Kutlu (deney ve test kodu), Utku Kutlu ve Kadir Burak (D7-D8 deneyleri) |
 | 3. Web arayüzü | `app.py`, `.streamlit/config.toml` | Utku Kutlu (işlevler), Kadir Burak (tasarım) |
-| 4. Rapor ve dokümantasyon | Proje raporu, `README.md` | Kadir Burak (rapor, kurulum testi) |
+| 4. Rapor ve dokümantasyon | Proje raporu, `README.md` | Kadir Burak (ilk sürüm, biçim, kurulum testi, arayüz görüntüleri), Utku Kutlu ve Kadir Burak (D7-D8 bölümleri), Utku Kutlu (son düzenleme) |
 
 ## Veri seti neden İngilizce?
 
