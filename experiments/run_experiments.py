@@ -10,8 +10,10 @@ Deneyler:
     D3 - Ön işleme ablasyonu (stop-word / stemming açık-kapalı)
     D4 - 11 noktalı interpole Precision-Recall eğrileri
     D5 - İstatistiksel anlamlılık (sorgu bazında AP, Paired t-test ve Wilcoxon, Holm düzeltmeli)
-    D6 - Örnek sorgu: basit tf·idf ile ltc.ntc'nin ilk 10 sonucu
-    D7 - Log tf ve L2 normalizasyonunun etkisini ayırma (2x2: ntn.ntc, ltn.ntc, ntc.ntc, ltc.ntc)
+    D6 - Örnek sorgu: basit tf·idf ile ltc.ntc'nin ilk 10 sonucu; P@10 farkı ltc.ntc lehine ve aleyhine
+         en büyük 3'er sorgunun incelemesi
+    D7 - Log tf ve L2 normalizasyonunun etkisini ayırma (2x2: ntn.ntc, ltn.ntc, ntc.ntc, ltc.ntc),
+         sorgu bazında AP ile anlamlılık testi (Holm düzeltmeli)
     D8 - Pivoted normalizasyon (ltu.ntc, lnu.ltc): slope taraması, 5 katlı çapraz doğrulama ile slope
          seçimi ve seçilen slope'un ltc.ntc, ntc.ntc, lnc.ltc ile karşılaştırılması (Holm düzeltmeli)
 """
@@ -60,6 +62,7 @@ MAIN = "ltc.ntc"       # proje kataloğunda adı geçen şema
 
 D7_SCHEMES = {"ntn.ntc": ("ham", "yok"), "ltn.ntc": ("log", "yok"),
               "ntc.ntc": ("ham", "L2"), "ltc.ntc": ("log", "L2")}
+D7_PAIRS = [("ltn.ntc", "ntn.ntc"), ("ntc.ntc", "ntn.ntc"), ("ltc.ntc", "ltn.ntc"), ("ltc.ntc", "ntc.ntc")]
 D78_METRICS = ["P@10", "nDCG@10", "MAP"]
 PIVOT_SCHEMES = ["ltu.ntc", "lnu.ltc"]
 PIVOT_SLOPES = [round(i / 10, 1) for i in range(11)]
@@ -113,20 +116,76 @@ def fmt_p(p: float) -> float:
     return float(f"{p:.3g}")
 
 
-def paired_p(a: np.ndarray, b: np.ndarray) -> tuple[float, float]:
-    """Eşleştirilmiş t-testi ve Wilcoxon p değerleri; iki dizi birebir aynıysa test tanımsızdır (NaN)."""
+def paired_p(a: np.ndarray, b: np.ndarray) -> tuple[float, float, float]:
+    """Eşleştirilmiş t istatistiği, t-testi ve Wilcoxon p değerleri; iki dizi birebir aynıysa test tanımsızdır (NaN)."""
     if np.array_equal(a, b):
-        return float("nan"), float("nan")
-    return float(stats.ttest_rel(a, b).pvalue), float(stats.wilcoxon(a, b).pvalue)
+        return float("nan"), float("nan"), float("nan")
+    t = stats.ttest_rel(a, b)
+    return float(t.statistic), float(t.pvalue), float(stats.wilcoxon(a, b).pvalue)
+
+
+def ap_significance(evals, pairs) -> pd.DataFrame:
+    """Sorgu bazında AP üzerinden eşleştirilmiş t-testi ve Wilcoxon (D5 ve D7 tabloları)."""
+    rows, t_raw, w_raw = [], [], []
+    for a, b in pairs:
+        qids = sorted(evals[a]["per_query_ap"])
+        x1 = np.array([evals[a]["per_query_ap"][q] for q in qids])
+        x2 = np.array([evals[b]["per_query_ap"][q] for q in qids])
+        t_stat, t_p, w_p = paired_p(x1, x2)
+        t_raw.append(t_p)
+        w_raw.append(w_p)
+        rows.append({"A": a, "B": b, "MAP_A": round(x1.mean(), 4), "MAP_B": round(x2.mean(), 4),
+                     "fark": round(x1.mean() - x2.mean(), 4),
+                     "A_daha_iyi_sorgu": int((x1 > x2).sum()), "B_daha_iyi_sorgu": int((x1 < x2).sum()),
+                     "esit": int((x1 == x2).sum()),
+                     "t_istatistigi": round(t_stat, 3), "t_test_p": fmt_p(t_p), "wilcoxon_p": fmt_p(w_p),
+                     "anlamli_(p<0.05)": "evet" if t_p < 0.05 and w_p < 0.05 else "hayır"})
+    # Holm ailesi: tablodaki karşılaştırmalar; t-testi ve Wilcoxon kendi ailelerinde ayrı düzeltilir.
+    t_holm, w_holm = holm_adjust(t_raw), holm_adjust(w_raw)
+    for row, th, wh in zip(rows, t_holm, w_holm):
+        row["t_test_p_holm"] = fmt_p(th)
+        row["wilcoxon_p_holm"] = fmt_p(wh)
+        row["anlamli_holm_(p<0.05)"] = "evet" if th < 0.05 and wh < 0.05 else "hayır"
+    return pd.DataFrame(rows)[["A", "B", "MAP_A", "MAP_B", "fark", "A_daha_iyi_sorgu", "B_daha_iyi_sorgu", "esit",
+                               "t_istatistigi", "t_test_p", "t_test_p_holm", "wilcoxon_p", "wilcoxon_p_holm",
+                               "anlamli_(p<0.05)", "anlamli_holm_(p<0.05)"]]
+
+
+def d6_sorgu_incelemesi(queries, qrels, idx, runs, evals, n=3):
+    a, b = MAIN, BASELINE
+    qids = sorted(evals[a]["per_query_p"])
+    dp = {q: round(evals[a]["per_query_p"][q] - evals[b]["per_query_p"][q], 4) for q in qids}
+    da = {q: evals[a]["per_query_ap"][q] - evals[b]["per_query_ap"][q] for q in qids}
+    # Eşitlikte AP farkı (aynı yönde) büyük olan, o da eşitse küçük sorgu numarası
+    lehine = sorted((q for q in qids if dp[q] > 0), key=lambda q: (-dp[q], -da[q], q))[:n]
+    aleyhine = sorted((q for q in qids if dp[q] < 0), key=lambda q: (dp[q], da[q], q))[:n]
+
+    def avg_len(doc_ids):
+        return round(float(np.mean([idx.doc_len[d] for d in doc_ids])), 1)
+
+    rows = []
+    for q in lehine + aleyhine:
+        row = {"sorgu_no": q, "sorgu": " ".join(queries[q].split()), "ilgili_sayisi": len(qrels[q])}
+        row.update({f"P@10_{s}": round(evals[s]["per_query_p"][q], 4) for s in (a, b)})
+        row.update({f"AP_{s}": round(evals[s]["per_query_ap"][q], 4) for s in (a, b)})
+        row.update({f"ilk10_ort_uzunluk_{s}": avg_len(runs[s][q][:10]) for s in (a, b)})
+        row["ilgili_ort_uzunluk"] = avg_len(qrels[q])
+        rows.append(row)
+    tab = pd.DataFrame(rows)
+    tab.to_csv(RESULTS / "d6_sorgu_incelemesi.csv", index=False)
+    return tab
 
 
 def d7_logtf_l2(searcher, queries, qrels, evals):
-    rows = []
+    rows, d7_evals = [], {}
     for s, (tf, norm) in D7_SCHEMES.items():
         ev = evals[s] if s in evals else evaluate_run(run_scheme(searcher, s, queries)[0], qrels)
+        d7_evals[s] = ev
         rows.append({"sema": s, "tf": tf, "dokuman_L2": norm, **{m: round(ev[m], 4) for m in D78_METRICS}})
     d7 = pd.DataFrame(rows)
     d7.to_csv(RESULTS / "d7_logtf_l2.csv", index=False)
+    d7_sig = ap_significance(d7_evals, D7_PAIRS)
+    d7_sig.to_csv(RESULTS / "d7_anlamlilik.csv", index=False)
 
     fig, axes = plt.subplots(1, 3, figsize=(10, 3.8))
     x = np.arange(2)
@@ -147,7 +206,7 @@ def d7_logtf_l2(searcher, queries, qrels, evals):
     fig.tight_layout()
     fig.savefig(FIGURES / "d7_logtf_l2.png")
     plt.close(fig)
-    return d7
+    return d7, d7_sig
 
 
 def d8_pivoted(searcher, queries, qrels, evals, group_recall10):
@@ -193,7 +252,7 @@ def d8_pivoted(searcher, queries, qrels, evals, group_recall10):
         for m, key in PER_QUERY.items():
             x1 = np.array([cv[a][m][q] for q in qids])
             x2 = np.array([evals[b][key][q] for q in qids])
-            t_p, w_p = paired_p(x1, x2)
+            _, t_p, w_p = paired_p(x1, x2)
             t_raw.append(t_p)
             w_raw.append(w_p)
             rows.append({"A": f"{a} (CV)", "B": b, "metrik": m, "ort_A": round(x1.mean(), 4),
@@ -450,32 +509,8 @@ def main():
     pd.DataFrame(pr_tab).to_csv(RESULTS / "d4_precision_recall.csv", index=False)
 
     # D5: istatistiksel anlamlılık
-    d5, t_raw, w_raw = [], [], []
-    for a, b in [(MAIN, BASELINE), (MAIN, "ntc.ntc"), (MAIN, "lnc.ltc"), ("ntc.ntc", BASELINE), ("lnc.ltc", "ntc.ntc"),
-                 ("lnc.ltc", "nnc.atc")]:
-        qids = sorted(evals[a]["per_query_ap"])
-        x1 = np.array([evals[a]["per_query_ap"][q] for q in qids])
-        x2 = np.array([evals[b]["per_query_ap"][q] for q in qids])
-        t = stats.ttest_rel(x1, x2)
-        wil = stats.wilcoxon(x1, x2)
-        t_raw.append(float(t.pvalue))
-        w_raw.append(float(wil.pvalue))
-        d5.append({"A": a, "B": b, "MAP_A": round(x1.mean(), 4), "MAP_B": round(x2.mean(), 4),
-                   "fark": round(x1.mean() - x2.mean(), 4),
-                   "A_daha_iyi_sorgu": int((x1 > x2).sum()), "B_daha_iyi_sorgu": int((x1 < x2).sum()),
-                   "esit": int((x1 == x2).sum()),
-                   "t_istatistigi": round(float(t.statistic), 3), "t_test_p": float(f"{t.pvalue:.3g}"),
-                   "wilcoxon_p": float(f"{wil.pvalue:.3g}"),
-                   "anlamli_(p<0.05)": "evet" if t.pvalue < 0.05 and wil.pvalue < 0.05 else "hayır"})
-    # Holm ailesi: D5'teki 6 AP karşılaştırması; t-testi ve Wilcoxon kendi ailelerinde ayrı düzeltilir.
-    t_holm, w_holm = holm_adjust(t_raw), holm_adjust(w_raw)
-    for row, th, wh in zip(d5, t_holm, w_holm):
-        row["t_test_p_holm"] = fmt_p(th)
-        row["wilcoxon_p_holm"] = fmt_p(wh)
-        row["anlamli_holm_(p<0.05)"] = "evet" if th < 0.05 and wh < 0.05 else "hayır"
-    d5 = pd.DataFrame(d5)[["A", "B", "MAP_A", "MAP_B", "fark", "A_daha_iyi_sorgu", "B_daha_iyi_sorgu", "esit",
-                           "t_istatistigi", "t_test_p", "t_test_p_holm", "wilcoxon_p", "wilcoxon_p_holm",
-                           "anlamli_(p<0.05)", "anlamli_holm_(p<0.05)"]]
+    d5 = ap_significance(evals, [(MAIN, BASELINE), (MAIN, "ntc.ntc"), (MAIN, "lnc.ltc"), ("ntc.ntc", BASELINE),
+                                 ("lnc.ltc", "ntc.ntc"), ("lnc.ltc", "nnc.atc")])
     d5.to_csv(RESULTS / "d5_anlamlilik.csv", index=False)
 
     qids = sorted(evals[MAIN]["per_query_ap"])
@@ -501,8 +536,9 @@ def main():
                        "uzunluk": idx.doc_len[did], "baslik": docs[did].title[:70]})
     pd.DataFrame(d6).to_csv(RESULTS / "d6_ornek_sorgu.csv", index=False)
     summary["ornek_sorgu"] = {"id": ex_q, "metin": queries[ex_q], "ilgili_sayisi": len(qrels[ex_q])}
+    d6_inceleme = d6_sorgu_incelemesi(queries, qrels, idx, runs, evals)
 
-    d7 = d7_logtf_l2(searcher, queries, qrels, evals)
+    d7, d7_sig = d7_logtf_l2(searcher, queries, qrels, evals)
     d8_sweep, d8_cv, d8_comp = d8_pivoted(searcher, queries, qrels, evals, group_recall10)
     searcher.set_scheme(MAIN)
 
@@ -522,8 +558,10 @@ def main():
     print(d3.to_string(index=False))
     print(d5.to_string(index=False))
     print(pd.DataFrame(d6).to_string(index=False))
+    print(d6_inceleme.to_string(index=False))
     print("=== D7 ===")
     print(d7.to_string(index=False))
+    print(d7_sig.to_string(index=False))
     print("=== D8 ===")
     print(d8_sweep.to_string(index=False))
     print(d8_cv.to_string(index=False))

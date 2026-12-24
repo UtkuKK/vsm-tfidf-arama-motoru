@@ -1,0 +1,7 @@
+sorgu_no,sorgu,ilgili_sayisi,P@10_ltc.ntc,P@10_ntn.ntn,AP_ltc.ntc,AP_ntn.ntn,ilk10_ort_uzunluk_ltc.ntc,ilk10_ort_uzunluk_ntn.ntn,ilgili_ort_uzunluk
+67,can series expansions be found for the boundary layer on a flat plate in a shear flow .,14,0.6,0.0,0.5381,0.0899,55.2,173.1,56.6
+65,does the boundary layer on a flat plate in a shear flow induce a pressure gradient .,15,0.5,0.0,0.386,0.0613,52.1,160.5,56.5
+190,"will an analysis of panel flutter based on arbitrarily assumed modes of deformation prove satisfactory, and if so, what is the minimum number of modes that need be considered .",5,0.3,0.0,0.5675,0.1064,81.7,136.3,56.6
+218,what is the heat transfer to a blunt body in the absence of vorticity .,15,0.1,0.5,0.1417,0.2638,65.5,169.9,133.6
+74,how significant is the possible pressure of a dissociated free stream with respect to the realization of hypersonic simulation in high enthalpy wind tunnels .,6,0.0,0.3,0.0834,0.2477,77.4,186.9,135.5
+131,what agreement is found between theoretically predicted instability times and experimentally measured collapse times for compressed columns in creep .,8,0.1,0.4,0.2717,0.3904,60.7,94.2,74.9

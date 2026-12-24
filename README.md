@@ -77,7 +77,7 @@ Arama kutusuna da İngilizce sorgu yazılmalıdır (ör. `heat transfer in bound
 | **Görev 1:** Seyrek matris biçiminde TF-IDF matrisi | `vsm/index.py` → `TfidfMatrix` (scipy CSR, 1400 × 4671, %98,7 sıfır) |
 | **Görev 2:** Sorgu vektörü + doküman vektörleriyle nokta çarpım | `VSMSearcher.query_weights()`, `score_all()` (M · qᵀ = her doküman için bir nokta çarpım), `similarity()` (açık nokta çarpım) |
 | **Görev 3:** SMART şemaları (ltc.ntc, nnc.atc) | `vsm/weighting.py` → `Scheme.parse("ltc.ntc")`; 9 şema hazır, her `ddd.qqq` kombinasyonu çalışır |
-| **Deney:** ltc.ntc vs basit tf·idf, ilk 10 sonuç kalitesi | D0: `results/d0_ana_deney_ilk10.csv`, `d0_ana_deney_anlamlilik.csv`, `figures/d0_ana_deney_ilk10.png` |
+| **Deney:** ltc.ntc vs basit tf·idf, ilk 10 sonuç kalitesi | D0: `results/d0_ana_deney_ilk10.csv`, `d0_ana_deney_anlamlilik.csv`, `figures/d0_ana_deney_ilk10.png`; P@10 farkının en büyük olduğu sorgular D6: `results/d6_sorgu_incelemesi.csv` |
 | **Deney:** L2 normalizasyonunun uzun belgelere sağladığı adalet | D2: `results/d2_uzunluk_adaleti.csv`, `d2_grup_recall.csv`, `d2_ilk10_ort_uzunluk.json`, `figures/d2_uzunluk_adaleti.png` |
 | **Teslim:** Çalışır arama arayüzü / CLI | `app.py` (Streamlit, 3 sekme: arama, yan yana şema karşılaştırma, deney sonuçları), `cli.py` |
 | **Teslim:** SMART şemalarının karşılaştırma raporu | Proje raporu + `results/` tabloları + `figures/` grafikleri |
@@ -249,7 +249,7 @@ L2 normalizasyonu olmadan uzun dokümanların ilgili olanları ilk 10'a 4,7 kat 
 
 ## D7 - Log tf ve L2 normalizasyonunun ayrı etkisi (225 sorgu)
 
-Dört şemada da sorgu tarafı `ntc`; doküman tarafında tf bileşeni (ham / log) ve L2 normalizasyonu (yok / var) değişir. Dosyalar: `results/d7_logtf_l2.csv`, `figures/d7_logtf_l2.png`.
+Dört şemada da sorgu tarafı `ntc`; doküman tarafında tf bileşeni (ham / log) ve L2 normalizasyonu (yok / var) değişir. Dosyalar: `results/d7_logtf_l2.csv`, `results/d7_anlamlilik.csv`, `figures/d7_logtf_l2.png`.
 
 | Şema | tf | Doküman L2 | P@10 | nDCG@10 | MAP |
 |---|---|---|---|---|---|
@@ -257,6 +257,17 @@ Dört şemada da sorgu tarafı `ntc`; doküman tarafında tf bileşeni (ham / lo
 | `ltn.ntc` | log | yok | 0,201 | 0,335 | 0,268 |
 | `ntc.ntc` | ham | L2 | 0,232 | 0,369 | 0,291 |
 | `ltc.ntc` | log | L2 | 0,213 | 0,344 | 0,272 |
+
+**Anlamlılık testi** (sorgu bazında AP üzerinden eşleştirilmiş t-testi ve Wilcoxon; Holm düzeltmesi bu tablodaki 4 karşılaştırma üzerinde, t-testi ve Wilcoxon için ayrı ayrı uygulandı; "Anlamlı" sütunu iki testin Holm düzeltmeli p'sinin de 0,05'in altında olmasını ifade eder):
+
+| Etki | A | B | MAP A | MAP B | Fark | A iyi / B iyi / eşit | t p (ham) | t p (Holm) | Wilcoxon p (ham) | Wilcoxon p (Holm) | Anlamlı (Holm) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| log tf, L2 yokken | ltn.ntc | ntn.ntc | 0,268 | 0,243 | +0,0245 | 120 / 98 / 7 | 0,000626 | 0,00188 | 0,00206 | 0,00411 | evet |
+| L2, ham tf varken | ntc.ntc | ntn.ntc | 0,291 | 0,243 | +0,0475 | 146 / 74 / 5 | 4,43e-06 | 1,77e-05 | 1,59e-07 | 6,36e-07 | evet |
+| L2, log tf varken | ltc.ntc | ltn.ntc | 0,272 | 0,268 | +0,0042 | 118 / 103 / 4 | 0,655 | 0,655 | 0,712 | 0,712 | hayır |
+| log tf, L2 varken | ltc.ntc | ntc.ntc | 0,272 | 0,291 | -0,0188 | 83 / 134 / 8 | 0,00315 | 0,00631 | 0,000663 | 0,00199 | evet |
+
+Normalizasyon yokken log tf, ham tf varken de L2 MAP'i anlamlı olarak artırıyor. Ancak log tf varken L2 eklemenin getirdiği +0,004'lük fark anlamlı değil, L2 varken log tf eklemek ise MAP'i anlamlı olarak düşürüyor. Yani bu veri setinde iki bileşenin etkisi birbirine eklenmiyor.
 
 ## D8 - Pivoted normalizasyon (ltu.ntc, lnu.ltc)
 
@@ -311,4 +322,4 @@ Slope 0,0-1,0 arasında 0,1 adımla tarandı. Oran sütunu: D2'deki beş uzunluk
 
 ## Test edilen ortam
 
-Proje, Python'un kurulu olmadığı bir bilgisayarda bu README izlenerek sıfırdan kuruldu ve denendi: Windows 10 (22H2), Python 3.12.10. Arayüz çalıştı, 15 testin tamamı geçti.
+Proje, Python'un kurulu olmadığı bir bilgisayarda bu README izlenerek sıfırdan kuruldu ve denendi: Windows 10 (22H2), Python 3.12.10. Arayüz çalıştı, testlerin tamamı geçti.
