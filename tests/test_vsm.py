@@ -13,7 +13,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from vsm.evaluation import average_precision, interpolated_pr, ndcg_at_k, precision_at_k
+from vsm.evaluation import (average_precision, interpolated_pr, ndcg_at_k, precision_at_k, r_precision,
+                            recall_at_k)
 from vsm.index import InvertedIndex
 from vsm.preprocessing import Preprocessor
 from vsm.search import VSMSearcher
@@ -245,6 +246,18 @@ def test_metrics():
     from vsm.evaluation import reciprocal_rank, success_at_k
     assert reciprocal_rank([5, 7, 1], {1}) == 1 / 3
     assert success_at_k([5, 7, 1], {1}, 2) == 0.0 and success_at_k([5, 7, 1], {1}, 3) == 1.0
+
+
+def test_recall_at_k():
+    # ilk 2 = [1, 5] -> 1 ilgili bulundu, toplam 3 ilgili: 1/3
+    assert math.isclose(recall_at_k([1, 5, 2, 9], {1, 2, 9}, 2), 1 / 3)
+    assert recall_at_k([1, 5, 2, 9], set(), 2) == 0.0
+
+
+def test_r_precision():
+    # R = 3, ilk 3 = [1, 5, 2] -> 2 ilgili: 2/3
+    assert math.isclose(r_precision([1, 5, 2, 9], {1, 2, 9}), 2 / 3)
+    assert r_precision([1, 5, 2, 9], set()) == 0.0
 
 
 def test_holm_adjust():
