@@ -53,11 +53,12 @@ stopword_temizligi stemming  sozluk_boyutu  gonderi_sayisi  MAP_ltc.ntc  P@10_lt
              hayır     evet           4786          113024       0.2616        0.2058       0.2901        0.2276
               evet     evet           4671           83621       0.2721        0.2133       0.3007        0.2329
       A       B  MAP_A  MAP_B    fark  A_daha_iyi_sorgu  B_daha_iyi_sorgu  esit  t_istatistigi     t_test_p  t_test_p_holm   wilcoxon_p  wilcoxon_p_holm anlamli_(p<0.05) anlamli_holm_(p<0.05)
-ltc.ntc ntn.ntn 0.2721 0.2434  0.0287               127                94     4          2.527 1.220000e-02   2.440000e-02 1.730000e-02     3.460000e-02             evet                  evet
-ltc.ntc ntc.ntc 0.2721 0.2909 -0.0188                83               134     8         -2.985 3.150000e-03   9.460000e-03 6.630000e-04     1.990000e-03             evet                  evet
-ltc.ntc lnc.ltc 0.2721 0.3007 -0.0286                69               147     9         -5.438 1.400000e-07   7.020000e-07 4.670000e-08     2.340000e-07             evet                  evet
-ntc.ntc ntn.ntn 0.2909 0.2434  0.0475               146                74     5          4.706 4.430000e-06   1.770000e-05 1.590000e-07     6.360000e-07             evet                  evet
-lnc.ltc ntc.ntc 0.3007 0.2909  0.0098               113               102    10          1.479 1.410000e-01   1.410000e-01 3.040000e-01     3.040000e-01            hayır                 hayır
+ltc.ntc ntn.ntn 0.2721 0.2434  0.0287               127                94     4          2.527 1.220000e-02   3.660000e-02 1.730000e-02     5.180000e-02             evet                 hayır
+ltc.ntc ntc.ntc 0.2721 0.2909 -0.0188                83               134     8         -2.985 3.150000e-03   1.260000e-02 6.630000e-04     2.650000e-03             evet                  evet
+ltc.ntc lnc.ltc 0.2721 0.3007 -0.0286                69               147     9         -5.438 1.400000e-07   8.420000e-07 4.670000e-08     2.800000e-07             evet                  evet
+ntc.ntc ntn.ntn 0.2909 0.2434  0.0475               146                74     5          4.706 4.430000e-06   2.210000e-05 1.590000e-07     7.950000e-07             evet                  evet
+lnc.ltc ntc.ntc 0.3007 0.2909  0.0098               113               102    10          1.479 1.410000e-01   2.810000e-01 3.040000e-01     6.080000e-01            hayır                 hayır
+lnc.ltc nnc.atc 0.3007 0.2977  0.0030               112               100    13          0.478 6.330000e-01   6.330000e-01 6.590000e-01     6.590000e-01            hayır                 hayır
    sema  sira  doc_id ilgili  uzunluk                                                                 baslik
 ntn.ntn     1      51      ✓      103 theory of aircraft structural models subjected to aerodynamic heating 
 ntn.ntn     2     486             134                        similarity laws for aerothermoelastic testing .

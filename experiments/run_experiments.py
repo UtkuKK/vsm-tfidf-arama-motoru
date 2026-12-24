@@ -451,7 +451,8 @@ def main():
 
     # D5: istatistiksel anlamlılık
     d5, t_raw, w_raw = [], [], []
-    for a, b in [(MAIN, BASELINE), (MAIN, "ntc.ntc"), (MAIN, "lnc.ltc"), ("ntc.ntc", BASELINE), ("lnc.ltc", "ntc.ntc")]:
+    for a, b in [(MAIN, BASELINE), (MAIN, "ntc.ntc"), (MAIN, "lnc.ltc"), ("ntc.ntc", BASELINE), ("lnc.ltc", "ntc.ntc"),
+                 ("lnc.ltc", "nnc.atc")]:
         qids = sorted(evals[a]["per_query_ap"])
         x1 = np.array([evals[a]["per_query_ap"][q] for q in qids])
         x2 = np.array([evals[b]["per_query_ap"][q] for q in qids])
@@ -466,8 +467,8 @@ def main():
                    "t_istatistigi": round(float(t.statistic), 3), "t_test_p": float(f"{t.pvalue:.3g}"),
                    "wilcoxon_p": float(f"{wil.pvalue:.3g}"),
                    "anlamli_(p<0.05)": "evet" if t.pvalue < 0.05 and wil.pvalue < 0.05 else "hayır"})
-    # Holm ailesi: D5'teki 5 AP karşılaştırması; t-testi ve Wilcoxon kendi ailelerinde ayrı düzeltilir.
-    t_holm, w_holm = holm_adjust(t_raw), holm_adjust(w_raw)
+        # Holm ailesi: D5'teki 6 AP karşılaştırması; t-testi ve Wilcoxon kendi ailelerinde ayrı düzeltilir.
+    t_holm, w_holm = holm_adjust(t_raw), holm_adjust(w_raw) holm_adjust(w_raw)
     for row, th, wh in zip(d5, t_holm, w_holm):
         row["t_test_p_holm"] = fmt_p(th)
         row["wilcoxon_p_holm"] = fmt_p(wh)

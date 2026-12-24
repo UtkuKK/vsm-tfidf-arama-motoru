@@ -50,11 +50,12 @@ Arayüz tarayıcıda açılır (açılmazsa `http://localhost:8501`).
 
 ## Ekip ve modüller
 
-| Modül | Dosyalar | Sorumlu |
+| İş paketi | Dosyalar | Sorumlu |
 |---|---|---|
-| 1. Veri, ön işleme, indeks ve arayüz | `vsm/data_loader.py`, `vsm/preprocessing.py`, `vsm/index.py` (InvertedIndex), `app.py`, `cli.py` | Kadir Burak |
-| 2. Ağırlıklandırma ve arama | `vsm/weighting.py`, `vsm/index.py` (TfidfMatrix), `vsm/search.py` | Utku Kutlu (ekip lideri) |
-| 3. Değerlendirme ve deneyler | `vsm/evaluation.py`, `experiments/run_experiments.py`, `tests/test_vsm.py` | Alper Muhammed Karhan |
+| 1. Arama motoru | `vsm/data_loader.py`, `vsm/preprocessing.py`, `vsm/index.py`, `vsm/weighting.py`, `vsm/search.py`, `cli.py` | Utku Kutlu (ekip lideri) |
+| 2. Değerlendirme ve deneyler | `vsm/evaluation.py`, `experiments/run_experiments.py`, `tests/test_vsm.py` | Utku Kutlu (deney ve test kodu), Alper Muhammed Karhan (lnc.ltc - nnc.atc anlamlılık testi, sonuçların doğrulanması ve yorumu) |
+| 3. Web arayüzü | `app.py`, `.streamlit/config.toml` | Utku Kutlu (işlevler), Kadir Burak (tasarım) |
+| 4. Rapor ve dokümantasyon | Proje raporu, `README.md` | Kadir Burak (rapor, kurulum testi) |
 
 ## Veri seti neden İngilizce?
 
@@ -244,7 +245,7 @@ vsm-tfidf-arama-motoru/
 | MRR@10 | 0,454 | 0,467 | +%2,8 | – |
 | S@10 | 0,796 | 0,818 | +2,2 puan | – |
 
-L2 normalizasyonu olmadan uzun dokümanların ilgili olanları ilk 10'a 4,7 kat daha kolay giriyor (en uzun grupta Recall@10 0,43, en kısa grupta 0,09). ltc.ntc bu farkı 1,9 kata indiriyor ama yönünü çeviriyor; en adil dağılım ntc.ntc'de (1,2 kat). Dokuz temel şema arasında en yüksek MAP lnc.ltc'de (0,301), ama üçüncü sıradaki ntc.ntc (0,291) ile farkı anlamlı değil (D5). Pivoted lnu.ltc (D8) MAP'i 0,309'a çıkarıyor, ancak lnc.ltc'den farkı da anlamlı değil. Ayrıntılar proje raporunda.
+L2 normalizasyonu olmadan uzun dokümanların ilgili olanları ilk 10'a 4,7 kat daha kolay giriyor (en uzun grupta Recall@10 0,43, en kısa grupta 0,09). ltc.ntc bu farkı 1,9 kata indiriyor ama yönünü çeviriyor; en adil dağılım ntc.ntc'de (1,2 kat). Dokuz temel şema arasında en yüksek MAP lnc.ltc'de (0,301), ama ikinci sıradaki nnc.atc (0,298) ve üçüncü sıradaki ntc.ntc (0,291) ile farkı anlamlı değil (D5). Pivoted lnu.ltc (D8) MAP'i 0,309'a çıkarıyor, ancak lnc.ltc'den farkı da anlamlı değil. Ayrıntılar proje raporunda.
 
 ## D7 - Log tf ve L2 normalizasyonunun ayrı etkisi (225 sorgu)
 
@@ -300,6 +301,13 @@ Slope 0,0-1,0 arasında 0,1 adımla tarandı. Oran sütunu: D2'deki beş uzunluk
 | lnu.ltc (CV) | lnc.ltc | P@10 | 0,234 | 0,233 | +0,0009 | 26 / 24 / 175 | 0,79 | 0,959 | 0,603 | 1 | hayır |
 | lnu.ltc (CV) | lnc.ltc | nDCG@10 | 0,387 | 0,380 | +0,0068 | 90 / 71 / 64 | 0,24 | 0,959 | 0,142 | 0,71 | hayır |
 | lnu.ltc (CV) | lnc.ltc | AP | 0,309 | 0,301 | +0,0084 | 117 / 97 / 11 | 0,0889 | 0,533 | 0,0376 | 0,226 | hayır |
+
+## Deney yorumu
+
+- **En iyi şema hangisi?** En yüksek MAP lnc.ltc'de (0,301), ancak ikinci sıradaki nnc.atc (0,298) ile farkı α = 0,05 düzeyinde anlamlı değil (D5, Holm düzeltmeli t-testi p = 0,633, Wilcoxon p = 0,659). Bu yüzden lnc.ltc'ye kesin olarak en iyi şema denemez.
+- **ltc.ntc basit tf·idf'i geçiyor mu?** P@10'da evet (D0). MAP'te de ortalaması daha yüksek, ancak D5'te Holm düzeltmesinden sonra t-testi anlamlı (p = 0,0366), Wilcoxon ise α = 0,05 sınırının hemen üstünde (p = 0,0518). MAP için kanıt bu yüzden kesin değil.
+- **Kazanç nereden geliyor?** Daha çok L2 normalizasyonundan. Tek başına L2 MAP'i 0,243'ten 0,291'e, tek başına log tf 0,268'e çıkarıyor; beklenenin aksine ikisi birlikte 0,272'de kalarak tek başına L2'nin gerisinde kalıyor (D7). Yani bu veri setinde iki yöntemin etkisi birbirine eklenmiyor.
+- **Slope ne yapıyor?** 0'a yakınken uzun dokümanlar, 1'e yakınken kısa dokümanlar öne çıkıyor. MAP 0,6-0,7 civarında en yüksek değerine ulaşıyor (D8).
 
 ## Test edilen ortam
 
