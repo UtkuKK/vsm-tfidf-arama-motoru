@@ -45,8 +45,9 @@ docs, index, searcher = engine()
 queries, qrels = test_data()
 
 st.title("🔎 VSM / TF-IDF Arama Motoru")
-st.caption(f"Cranfield koleksiyonu · {index.n_docs} doküman · {index.vocab_size} terim · "
-           "Vektör Uzay Modeli + SMART ağırlıklandırma + kosinüs benzerliği")
+st.markdown(f"Cranfield koleksiyonu · {index.n_docs} doküman · {index.vocab_size} terim · "
+            "Vektör Uzay Modeli + SMART ağırlıklandırma + kosinüs benzerliği")
+st.markdown("Dokümanlar Cranfield koleksiyonunun orijinal İngilizce metinleridir; sorguyu İngilizce yazın.")
 
 RESULTS = Path(__file__).resolve().parent / "results"
 stem = index.pre._stem if index.pre.stem else (lambda w: w)
@@ -60,10 +61,11 @@ with st.sidebar:
                             format_func=lambda q: "— serbest arama —" if q is None else f"{q}: {queries[q][:45]}...",
                             help="Seçilirse ilgili dokümanlar ✅ ile işaretlenir ve P@k, nDCG@k, AP hesaplanır.")
     st.divider()
-    st.caption("SMART kodu `ddd.qqq` = doküman.sorgu  \n"
-               "1. harf tf: n=ham, l=1+log10(tf), a=augmented  \n"
-               "2. harf idf: n=yok, t=log10(N/df)  \n"
-               "3. harf norm: n=yok, c=L2 (cosine), u=pivoted (sadece doküman)")
+    st.subheader("SMART kodu")
+    st.markdown("`ddd.qqq` = doküman.sorgu\n\n"
+                "**1. harf (tf)**  \nn=ham, l=1+log10(tf), a=augmented\n\n"
+                "**2. harf (idf)**  \nn=yok, t=log10(N/df)\n\n"
+                "**3. harf (norm)**  \nn=yok, c=L2 (cosine), u=pivoted (sadece doküman)")
 
 default_q = queries[test_qid] if test_qid else "heat transfer in hypersonic boundary layer"
 query = st.text_input("Sorgu", value=default_q)
@@ -99,8 +101,7 @@ def result_card(rank, r, scheme_code, compact=False):
     mark = " ✅" if r.doc_id in relevant else ""
     with st.container(border=True):
         st.markdown(f"**{rank}. {d.title.capitalize()}**{mark}  \n"
-                    f"<small>doc {r.doc_id} · {index.doc_len[r.doc_id]} terim · skor **{r.score:.4f}**</small>",
-                    unsafe_allow_html=True)
+                    f"doc {r.doc_id} · {index.doc_len[r.doc_id]} terim · skor **{r.score:.4f}**")
         if not compact:
             body = d.text[len(d.title):].strip() if d.text.startswith(d.title) else d.text
             st.markdown(highlight(body[:400] + ("..." if len(body) > 400 else ""), q_terms, stem))
@@ -111,7 +112,16 @@ def result_card(rank, r, scheme_code, compact=False):
                              hide_index=True)
 
 
-tab_search, tab_compare, tab_report = st.tabs(["Arama", "Şema karşılaştırma", "Deney sonuçları"])
+st.html("""<style>
+.stTabs [role="tablist"] { gap: 12px; border-bottom: none; }
+.stTabs [role="tab"] { background: #FFFFFF; border: 2px solid #94A3B8; border-radius: 999px; padding: 5px 14px; height: auto; }
+.stTabs [role="tab"] p { font-size: 1rem; font-weight: 600; }
+.stTabs [role="tab"][aria-selected="true"] { background: #DDF1EE; border-color: #0F766E; }
+.stTabs [role="tab"][aria-selected="true"] p { color: #0F766E; }
+.stTabs [role="tablist"]::after, .stTabs .react-aria-SelectionIndicator { display: none; }
+</style>""")
+tab_search, tab_compare, tab_report = st.tabs([":material/search: Arama", ":material/compare_arrows: Şema karşılaştırma",
+                                               ":material/bar_chart: Deney sonuçları"])
 
 with tab_search:
     scheme = st.selectbox("SMART şeması (doküman.sorgu)", SCHEMES, index=SCHEMES.index("ltc.ntc"))
@@ -127,14 +137,14 @@ with tab_search:
         if relevant:
             qa = quality(scheme)
             c4.metric(f"P@{k} / AP", f"{qa[f'P@{k}']:.2f} / {qa['AP']:.3f}")
-        st.caption("İşlenmiş sorgu terimleri: " + ", ".join(f"`{t}`" for t in q_terms))
+        st.markdown("**İşlenmiş sorgu terimleri:** " + ", ".join(f"`{t}`" for t in q_terms))
         for rank, r in enumerate(results, 1):
             result_card(rank, r, scheme)
 
 with tab_compare:
     st.markdown("Aynı sorgunun ilk sonuçları iki şemayla yan yana. Varsayılan: projenin ana deneyi, "
                 "**ltc.ntc** ile **basit tf·idf** (ntn.ntn: ham tf × idf, normalizasyon yok).")
-    st.button("Örnek demo: Cranfield sorgu 67", on_click=load_demo,
+    st.button("Örnek demo: Cranfield sorgu 67", on_click=load_demo, type="primary",
               help="Soldaki menüde Cranfield sorgu 67'yi seçer, şemaları ltc.ntc ve ntn.ntn yapar.")
     a_col, b_col = st.columns(2)
     # Varsayılanlar index= yerine session_state ile verilir; demo butonu bu anahtarları değiştirince Streamlit uyarı vermesin
@@ -161,6 +171,7 @@ with tab_compare:
             st.info("Kalite ölçüleri için soldaki menüden bir Cranfield sorgusu seç.")
 
 with tab_report:
+    st.info("Bu sekmedeki sonuçlar 225 test sorgusunun tamamıyla önceden hesaplanmıştır; soldaki ayarlardan etkilenmez.")
     st.markdown("`python experiments/run_experiments.py` çıktıları (225 sorgu).")
     sections = [
         ([("Ana deney: ltc.ntc vs basit tf·idf, ilk 10", "d0_ana_deney_ilk10.csv"),
