@@ -29,6 +29,8 @@ python -m pip install -r requirements.txt
 python -m streamlit run app.py
 ```
 
+Windows'ta `Activate.ps1` "running scripts is disabled on this system" hatası verirse bir kez `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` çalıştırıp komutu tekrarlayın.
+
 Paket kurulumu birkaç dakika sürebilir; bu sırada terminalde yeni satır görünmeyebilir.
 
 Arayüz tarayıcıda açılır (açılmazsa `http://localhost:8501`).
@@ -40,9 +42,11 @@ Arayüz tarayıcıda açılır (açılmazsa `http://localhost:8501`).
 1. **Şema karşılaştırma** sekmesinde **Örnek demo: Cranfield sorgu 67** butonuna basın. Aynı sorguda ltc.ntc ilk 10'da 6 ilgili doküman bulur (P@10 = 0,60), basit tf·idf (ntn.ntn) hiç bulamaz (0,00).
 2. **Arama** sekmesine geçin, **SMART şeması** kutusundan `ltu.ntc` seçin. Altında **Slope** kaydırıcısı çıkar.
 3. Slope'u 0 yapın: uzunluk düzeltmesi kalkar, uzun ve ilgisiz bir doküman ilk sıraya çıkar (P@10 = 0,10). 1 yapın: sonuç ltc.ntc ile aynı olur (P@10 = 0,60).
-4. **Deney sonuçları** sekmesinde 225 sorgunun tamamı üzerindeki tablolar ve grafikler vardır.
+4. **Deney sonuçları** sekmesi, 225 test sorgusunun tamamı birlikte değerlendirilerek önceden hazırlanmış tablo ve grafikleri gösterir. Her sorgu için ayrı grafik yoktur; soldaki ayarlar bu sekmeyi değiştirmez.
 
-✅ işareti, dokümanın Cranfield etiketlerine göre ilgili olduğunu gösterir. Kendi sorgunuzu yazacaksanız İngilizce yazın.
+**✅ ne demek?** Soldaki **Cranfield sorgusu** kutusundan hazır bir sorgu seçtiğinizde, uzmanların o sorgu için ilgili olarak işaretlediği dokümanların yanında ✅ görünür. P@10 da bu işaretlere göre hesaplanır.
+
+**Kendi sorgunuzu denemek için** soldaki **Cranfield sorgusu** kutusundan **— serbest arama —** seçeneğini seçin, ardından sayfanın üstündeki **Sorgu** kutusuna yazın. Dokümanlar İngilizce olduğu için sorguyu da İngilizce yazın (ör. `heat transfer in boundary layer`). Serbest aramada ✅ ve P@10 gösterilmez, çünkü yazdığınız sorgunun doğru cevapları önceden etiketlenmemiştir.
 
 ## Ekip ve modüller
 
@@ -97,7 +101,7 @@ python --version
   ```bash
   winget install Python.Python.3.12
   ```
-  ya da [python.org/downloads](https://www.python.org/downloads/) adresinden Python 3.12'yi indir ve kurulumun ilk ekranında **"Add python.exe to PATH"** kutusunu işaretle.
+  ya da [Python 3.12.10 sayfasındaki](https://www.python.org/downloads/release/python-31210/) "Windows installer (64-bit)" dosyasını indir ve kurulumun ilk ekranında **"Add python.exe to PATH"** kutusunu işaretle.
 - **macOS:** `brew install python@3.12` ya da python.org'dan indir.
 - **Linux:** Dağıtımın paket yöneticisiyle (`sudo apt install python3 python3-pip python3-venv`).
 
@@ -296,3 +300,7 @@ Slope 0,0-1,0 arasında 0,1 adımla tarandı. Oran sütunu: D2'deki beş uzunluk
 | lnu.ltc (CV) | lnc.ltc | P@10 | 0,234 | 0,233 | +0,0009 | 26 / 24 / 175 | 0,79 | 0,959 | 0,603 | 1 | hayır |
 | lnu.ltc (CV) | lnc.ltc | nDCG@10 | 0,387 | 0,380 | +0,0068 | 90 / 71 / 64 | 0,24 | 0,959 | 0,142 | 0,71 | hayır |
 | lnu.ltc (CV) | lnc.ltc | AP | 0,309 | 0,301 | +0,0084 | 117 / 97 / 11 | 0,0889 | 0,533 | 0,0376 | 0,226 | hayır |
+
+## Test edilen ortam
+
+Proje, Python'un kurulu olmadığı bir bilgisayarda bu README izlenerek sıfırdan kuruldu ve denendi: Windows 10 (22H2), Python 3.12.10. Arayüz çalıştı, 15 testin tamamı geçti.
